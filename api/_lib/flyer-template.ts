@@ -126,33 +126,56 @@ function halo() {
   });
 }
 
-function specRow(iconName: keyof typeof ICON_PATHS, label: string, value: string, detail?: string) {
+interface Row {
+  icon: keyof typeof ICON_PATHS;
+  label: string;
+  value: string;
+  detail?: string;
+}
+
+/** Tamaño del valor según su largo: "NVIDIA Quadro RTX 4000" no puede salirse de la tarjeta. */
+function valueSize(value: string, dense: boolean) {
+  const n = value.length;
+  if (n > 20) return dense ? 23 : 26;
+  if (n > 15) return dense ? 27 : 30;
+  return dense ? 31 : 36;
+}
+
+/**
+ * Una tarjeta de spec. Con 5 o más filas va compacta: 6 tarjetas completas
+ * (con detalle) no entran en la columna al tamaño normal.
+ */
+function specRow(row: Row, dense: boolean) {
+  const box = dense ? 52 : 62;
   return div(
     {
       alignItems: "center",
-      gap: 18,
-      padding: "12px 20px 12px 12px",
-      borderRadius: 22,
+      gap: dense ? 14 : 18,
+      padding: dense ? "8px 16px 8px 10px" : "12px 20px 12px 12px",
+      borderRadius: dense ? 18 : 22,
       backgroundImage: "linear-gradient(135deg, rgba(255,255,255,0.075), rgba(255,255,255,0.02))",
       border: `1.5px solid ${C.line}`,
     },
     div(
       {
-        width: 62,
-        height: 62,
+        width: box,
+        height: box,
         flexShrink: 0,
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: 17,
+        borderRadius: dense ? 14 : 17,
         backgroundColor: "rgba(18,180,128,0.14)",
       },
-      icon(iconName, 34),
+      icon(row.icon, dense ? 29 : 34),
     ),
     div(
       { flexDirection: "column", flexGrow: 1, minWidth: 0 },
-      div({ fontSize: 18, fontWeight: 600, letterSpacing: 2.5, color: C.muted, textTransform: "uppercase" }, label),
-      div({ fontSize: value.length > 16 ? 30 : 36, fontWeight: 700, color: C.text, lineHeight: 1.05 }, value),
-      detail ? div({ fontSize: 20, color: C.muted, marginTop: 2 }, detail) : null,
+      div(
+        { fontSize: dense ? 15 : 18, fontWeight: 600, letterSpacing: 2.5, color: C.muted, textTransform: "uppercase" },
+        row.label,
+      ),
+      div({ fontSize: valueSize(row.value, dense), fontWeight: 700, color: C.text, lineHeight: 1.05 }, row.value),
+      row.detail ? div({ fontSize: dense ? 17 : 20, color: C.muted, marginTop: dense ? 1 : 2 }, row.detail) : null,
     ),
   );
 }
@@ -212,14 +235,18 @@ function fit(img: FlyerImage) {
 }
 
 export function flyerTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: FlyerImage): FlyerNode {
-  const rows = [
-    specRow("cpu", "Procesador", specs.cpu, specs.cpuDetail),
-    specRow("ram", "Memoria RAM", specs.ram, specs.ramDetail),
-    specRow("storage", "Almacenamiento", specs.storage, specs.storageDetail),
-    specs.screen ? specRow("screen", "Pantalla", specs.screen, specs.screenDetail) : null,
-    specs.gpu ? specRow("gpu", "Gráfica dedicada", specs.gpu, specs.gpuDetail) : null,
-    specs.battery != null ? specRow("battery", "Batería", `${Math.round(specs.battery)}%`, "de su capacidad original") : null,
-  ].filter(Boolean) as FlyerNode[];
+  const rowData = [
+    { icon: "cpu", label: "Procesador", value: specs.cpu, detail: specs.cpuDetail },
+    { icon: "ram", label: "Memoria RAM", value: specs.ram, detail: specs.ramDetail },
+    { icon: "storage", label: "Almacenamiento", value: specs.storage, detail: specs.storageDetail },
+    specs.screen ? { icon: "screen", label: "Pantalla", value: specs.screen, detail: specs.screenDetail } : null,
+    specs.gpu ? { icon: "gpu", label: "Gráfica dedicada", value: specs.gpu, detail: specs.gpuDetail } : null,
+    specs.battery != null
+      ? { icon: "battery", label: "Batería", value: `${Math.round(specs.battery)}%`, detail: "de su capacidad original" }
+      : null,
+  ].filter(Boolean) as Row[];
+  const dense = rowData.length >= 5;
+  const rows = rowData.map((r) => specRow(r, dense));
   const extras = [
     specs.charger ? pill("Incluye cargador", "plug") : null,
     specs.office ? pill("Office instalado", "office") : null,
@@ -301,7 +328,9 @@ export function flyerTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: Flyer
         { fontSize: modelSize(specs.model), fontWeight: 700, lineHeight: 0.95, letterSpacing: -1.5, marginTop: 4 },
         specs.model,
       ),
-      specs.tagline ? div({ fontSize: 27, color: C.muted, marginTop: 12 }, specs.tagline) : null,
+      specs.tagline
+        ? div({ fontSize: specs.tagline.length > 46 ? 23 : 27, color: C.muted, marginTop: 12, maxWidth: 560, lineHeight: 1.2 }, specs.tagline)
+        : null,
     ),
 
     // Specs a la derecha, centradas en su franja.
@@ -314,7 +343,7 @@ export function flyerTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: Flyer
         height: 650,
         flexDirection: "column",
         justifyContent: "center",
-        gap: 12,
+        gap: dense ? 9 : 12,
       },
       ...rows,
     ),
