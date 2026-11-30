@@ -9,6 +9,8 @@ import { usePublisherStatus } from "./composables/usePublisherStatus";
 import { SupabasePurchasesRepository } from "./infrastructure/SupabasePurchasesRepository";
 import { usePurchases } from "./composables/usePurchases";
 import FacebookQueuePanel from "./components/FacebookQueuePanel.vue";
+import FlyerPanel from "./components/FlyerPanel.vue";
+import { SupabaseFlyerClient } from "./infrastructure/SupabaseFlyerClient";
 import { useDeals } from "./composables/useDeals";
 import { useClock } from "./composables/useClock";
 import { useTheme } from "./composables/useTheme";
@@ -88,6 +90,10 @@ onBeforeUnmount(() => clearInterval(fastPoll));
 const { pending: pendingPurchases, reload: reloadPurchases } = usePurchases(
   new SupabasePurchasesRepository(supabaseUrl, anonKey),
 );
+
+// Flyers: la foto la recorta tu PC (DEAL-STUDIO), la plantilla la arma la nube (/api/flyer).
+const flyerClient = new SupabaseFlyerClient(supabaseUrl, anonKey, publishToken);
+const flyersOpen = ref(false);
 
 const publishOpen = ref(false);
 const publishPrefillUrl = ref<string | undefined>(undefined);
@@ -185,6 +191,7 @@ const emptyHint = computed(() => {
       :pending-purchases="pendingPurchases.length"
       @publish="openPublish()"
       @facebook="facebookOpen = true"
+      @flyers="flyersOpen = true"
     />
 
     <Toolbar
@@ -261,6 +268,8 @@ const emptyHint = computed(() => {
       @close="facebookOpen = false"
       @changed="reloadPublications"
     />
+
+    <FlyerPanel v-if="flyersOpen" :client="flyerClient" :publish-client="publishClient" @close="flyersOpen = false" />
   </template>
 </template>
 

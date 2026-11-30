@@ -13,7 +13,7 @@ defineProps<{
   pendingPurchases: number;
 }>();
 
-const emit = defineEmits<{ refresh: []; toggleTheme: []; publish: []; facebook: [] }>();
+const emit = defineEmits<{ refresh: []; toggleTheme: []; publish: []; facebook: []; flyers: [] }>();
 </script>
 
 <template>
@@ -62,6 +62,9 @@ const emit = defineEmits<{ refresh: []; toggleTheme: []; publish: []; facebook: 
       >
         <span class="pdot" :class="publisherState" aria-hidden="true"></span>
         📣 Facebook<span v-if="facebookQueued > 0" class="queued mono">{{ facebookQueued }}</span>
+      </button>
+      <button type="button" class="ghost" title="Flyers con la laptop recortada y sus specs" @click="emit('flyers')">
+        🖼 Flyers
       </button>
       <button type="button" class="ghost" @click="emit('refresh')">Actualizar</button>
       <button type="button" class="ghost icon" title="Cambiar tema" @click="emit('toggleTheme')">◐</button>

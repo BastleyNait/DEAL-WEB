@@ -1,0 +1,233 @@
+/**
+ * Flyers de laptops: foto recortada en tu PC (DEAL-STUDIO) + plantilla y
+ * specs en la nube (/api/flyer). Este módulo arma las specs iniciales a partir
+ * de lo que dice la tienda y la URL de la imagen final.
+ */
+
+/** Lo mismo que espera api/_lib/flyer-template.ts. */
+export interface FlyerSpecs {
+  brand: string;
+  model: string;
+  tagline?: string;
+  cpu: string;
+  cpuDetail?: string;
+  ram: string;
+  ramDetail?: string;
+  storage: string;
+  storageDetail?: string;
+  screen?: string;
+  screenDetail?: string;
+  gpu?: string;
+  gpuDetail?: string;
+  battery?: number;
+  charger?: boolean;
+  office?: boolean;
+  price?: string;
+}
+
+export type FlyerStatus = "queued" | "cutting" | "ready" | "failed";
+
+export interface Flyer {
+  id: string;
+  productId: string | null;
+  sourceUrl: string;
+  specs: Partial<FlyerSpecs>;
+  status: FlyerStatus;
+  cutoutUrl: string | null;
+  cutoutNote: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+/** Una laptop de la tienda con lo necesario para su flyer. */
+export interface FlyerSource {
+  productId: string;
+  name: string;
+  brand: string | null;
+  processor: string | null;
+  ram: string | null;
+  storage: string | null;
+  display: string | null;
+  batteryHealth: number | null;
+  gpu: string | null;
+  price: number;
+  currency: string;
+  images: string[];
+  descriptionText: string;
+}
+
+export interface StudioStatus {
+  online: boolean;
+  working: boolean;
+}
+
+export interface FlyerClient {
+  list(): Promise<Flyer[]>;
+  source(productId: string): Promise<FlyerSource>;
+  create(input: { sourceUrl: string; productId?: string; specs: Partial<FlyerSpecs> }): Promise<string>;
+  save(id: string, specs: Partial<FlyerSpecs>): Promise<void>;
+  retry(id: string): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** Sube una foto propia al bucket y devuelve su URL pública. */
+  upload(file: File): Promise<string>;
+  studioStatus(): Promise<StudioStatus>;
+}
+
+/** Los campos sin los que la plantilla no arma el flyer. */
+export const REQUIRED: (keyof FlyerSpecs)[] = ["brand", "model", "cpu", "ram", "storage"];
+
+export function missingFields(specs: Partial<FlyerSpecs>): (keyof FlyerSpecs)[] {
+  return REQUIRED.filter((k) => !String(specs[k] ?? "").trim());
+}
+
+const FLYER_API = (import.meta.env?.VITE_FLYER_API as string | undefined) ?? "/api/flyer";
+
+/** URL de la imagen final (la arma la nube). La misma URL siempre da la misma imagen. */
+export function flyerImageUrl(specs: Partial<FlyerSpecs>, cutoutUrl: string): string {
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(specs)) {
+    if (v === "" || v == null || v === false) continue;
+    clean[k] = typeof v === "string" ? v.trim() : v;
+  }
+  const json = JSON.stringify({ s: clean, c: cutoutUrl });
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+  return `${FLYER_API}?d=${b64}`;
+}
+
+export function fileNameFor(specs: Partial<FlyerSpecs>): string {
+  const base = `revolt-${specs.brand ?? ""}-${specs.model ?? "laptop"}`
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${base}.png`;
+}
+
+// ---- Specs iniciales desde la tienda -----------------------------------------
+
+/** Líneas de modelo que se reconocen en el nombre o la descripción. */
+const MODEL_PATTERNS: { re: RegExp; brand: string; model: (m: RegExpMatchArray) => string }[] = [
+  {
+    re: /\bthink\s*pad\s+([a-z]{1,2}\d{1,3}[a-z]?(?:\s*(?:gen|g)\s*\d{1,2}[a-z]?)?(?:\s+yoga)?)/i,
+    brand: "Lenovo ThinkPad",
+    model: (m) => tidyGen(m[1]),
+  },
+  { re: /\bthink\s*pad\s+(yoga\s+[a-z0-9]+(?:\s*(?:gen|g)\s*\d)?)/i, brand: "Lenovo ThinkPad", model: (m) => tidyGen(m[1]) },
+  { re: /\blatitude\s+(\d{4}(?:\s*2[\s-]in[\s-]1)?)/i, brand: "Dell Latitude", model: (m) => m[1] },
+  { re: /\bprecision\s+(\d{4})/i, brand: "Dell Precision", model: (m) => m[1] },
+  { re: /\belitebook\s+((?:x360\s+)?\d{3,4}\s*g\d{1,2})/i, brand: "HP EliteBook", model: (m) => m[1].toUpperCase().replace("X360", "x360") },
+  {
+    re: /\bzbook\s+((?:firefly|power|studio|fury|create)\s+)?(1[457]u?\s*)?g(\d{1,2})/i,
+    brand: "HP ZBook",
+    model: (m) => `${cap(m[1]?.trim() ?? "")} ${m[2]?.trim() ?? ""} G${m[3]}`.replace(/\s+/g, " ").trim(),
+  },
+  { re: /\bprobook\s+(\d{3}\s*g\d{1,2})/i, brand: "HP ProBook", model: (m) => m[1].toUpperCase() },
+  { re: /\b(?:dynabook|portégé|portege|tecra)\s+([a-z]\d{2,3}[\w-]*)/i, brand: "Dynabook", model: (m) => m[1].toUpperCase() },
+  { re: /\bsurface\s+(laptop\s+\d|pro\s+\d+|book\s+\d)/i, brand: "Microsoft Surface", model: (m) => cap(m[1]) },
+];
+
+function cap(s: string) {
+  return s.replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
+
+/** "l14 GEN 2" → "L14 Gen 2" */
+function tidyGen(s: string) {
+  return s
+    .replace(/\s*(?:gen|g)\s*(\d{1,2}[a-z]?)$/i, " Gen $1")
+    .replace(/^([a-z]{1,2}\d)/i, (m) => m.toUpperCase())
+    .replace(/\byoga\b/i, "Yoga")
+    .trim();
+}
+
+function findModel(text: string, fallbackBrand: string | null): { brand: string; model: string } {
+  for (const p of MODEL_PATTERNS) {
+    const m = text.match(p.re);
+    if (m) return { brand: p.brand, model: p.model(m) };
+  }
+  return { brand: fallbackBrand ?? "", model: "" };
+}
+
+function cpuOf(processor: string | null, text: string): { cpu: string; cpuDetail?: string } {
+  const p = processor ?? "";
+  // i7-1165G7, i7-10750H, i9-12900HX: el sufijo puede terminar en número.
+  const number = text.match(/\b(i[3579])[\s-]?(\d{4,5}[a-z][a-z0-9]{0,2}|\d{4,5})\b/i);
+  const ryzen = `${p} ${text}`.match(/\bryzen\s*([3579])\s*(pro\s*)?(\d{4}[a-z]{0,2})?/i);
+  if (/ryzen/i.test(p) || (!/intel/i.test(p) && ryzen)) {
+    return {
+      cpu: `AMD Ryzen ${ryzen?.[1] ?? ""}${ryzen?.[2] ? " PRO" : ""}`.trim(),
+      cpuDetail: ryzen?.[3] ? ryzen[3].toUpperCase() : undefined,
+    };
+  }
+  const family = p.match(/\bi([3579])\b/i)?.[1] ?? number?.[1]?.slice(1);
+  const gen = p.match(/(\d{1,2})\s*(?:\.ª|ª|th|va|ma|na|ra|da)?\s*(?:gen|generaci)/i)?.[1];
+  const model = number ? `${number[1].toLowerCase()}-${number[2].toUpperCase()}` : null;
+  const detail = [gen ? `${gen}.ª gen` : null, model].filter(Boolean).join(" · ");
+  return {
+    cpu: family ? `Intel Core i${family}` : p.replace(/\s*\(.*\)\s*/, "").trim(),
+    cpuDetail: detail || undefined,
+  };
+}
+
+function screenOf(display: string | null, text: string): { screen?: string; screenDetail?: string } {
+  const size = (display ?? "").match(/(\d{2}(?:[.,]\d)?)/)?.[1] ?? text.match(/\b(1[1-7](?:[.,]\d)?)\s*(?:"|''|”|pulg|in\b)/i)?.[1];
+  if (!size) return {};
+  const fhd = /full\s*hd|fhd|1920\s*x\s*1080|1080p/i.test(text);
+  const touch = /t[aá]ctil|touch/i.test(text);
+  const ips = /\bips\b/i.test(text);
+  return {
+    screen: `${size.replace(",", ".")}"${fhd ? " Full HD" : ""}`,
+    screenDetail: [ips ? "IPS" : null, touch ? "Táctil" : null].filter(Boolean).join(" · ") || undefined,
+  };
+}
+
+/** Gráfica dedicada dicha en el texto ("gráficos dedicados NVIDIA Quadro P620 de 4GB"). */
+const GPU_RE =
+  /\b((?:NVIDIA\s+)?(?:Quadro\s+|GeForce\s+)?(?:RTX\s*A?\d{3,4}(?:\s*Ti)?|GTX\s*\d{3,4}(?:\s*Ti)?|MX\s*\d{3}|Quadro\s+[TPMK]\d{3,4}|[TPA]\d{3,4}(?=\s+(?:de\s+)?\d{1,2}\s?GB))|AMD\s+Radeon\s+(?:Pro\s+)?[A-Z]?\d{3,4}[A-Z]?)(?:\s+(?:de\s+)?(\d{1,2})\s?GB)?/i;
+
+function gpuFromText(text: string): string | null {
+  const m = text.match(GPU_RE);
+  if (!m) return null;
+  const name = /^(?:quadro|geforce|rtx|gtx|mx|[tpa]\d)/i.test(m[1]) ? `NVIDIA ${m[1]}` : m[1];
+  return m[2] ? `${name} ${m[2]}GB` : name;
+}
+
+/** Gráficas profesionales (Quadro, RTX A, T/P de NVIDIA, Radeon Pro): las de una workstation. */
+function isProGpu(gpu: string | null): boolean {
+  return !!gpu && /quadro|rtx\s*a\d|\b[tp]\d{3,4}\b|radeon\s+pro/i.test(gpu);
+}
+
+export function specsFromStore(src: FlyerSource): Partial<FlyerSpecs> {
+  const text = `${src.name}\n${src.descriptionText}`;
+  const { brand, model } = findModel(text, src.brand);
+  const ddr = text.match(/\bddr\s?([345])\b/i);
+  const storage = src.storage ?? "";
+  const gpu = src.gpu ?? gpuFromText(src.descriptionText);
+  const gpuVram = gpu?.match(/(\d{1,2})\s?GB/i)?.[1];
+  return {
+    brand,
+    model,
+    tagline: isProGpu(gpu)
+      ? "Workstation para diseño, AutoCAD y render"
+      : gpu
+        ? "Con gráfica dedicada para diseño y edición"
+        : "Para trabajo, universidad y programación",
+    ...cpuOf(src.processor, text),
+    ram: src.ram ?? "",
+    ramDetail: ddr ? `DDR${ddr[1]}` : undefined,
+    storage: storage && !/ssd|hdd|nvme/i.test(storage) ? `${storage} SSD` : storage,
+    storageDetail: /nvme/i.test(text) ? "NVMe" : undefined,
+    ...screenOf(src.display, text),
+    gpu: gpu ? gpu.replace(/\s*\d{1,2}\s?GB\b/i, "").trim() : undefined,
+    gpuDetail: gpuVram ? `${gpuVram}GB de video` : undefined,
+    battery: src.batteryHealth ?? undefined,
+  };
+}
+
+export function priceText(src: Pick<FlyerSource, "price" | "currency">): string {
+  const symbol = src.currency === "PEN" ? "S/" : src.currency === "USD" ? "$" : src.currency;
+  return `${symbol} ${Math.round(src.price).toLocaleString("en-US")}`;
+}
