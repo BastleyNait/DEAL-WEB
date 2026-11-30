@@ -39,6 +39,10 @@ export interface FlyerSpecs {
   office?: boolean;
   /** "S/ 1,299" */
   price?: string;
+  /** Diseño: "neon" (por defecto) o "clasica". */
+  template?: "neon" | "clasica";
+  /** Ajustes de la foto de la laptop, de -100 a 100 (0 = sin cambio). */
+  adjust?: { brightness?: number; contrast?: number; saturation?: number };
 }
 
 export interface FlyerImage {
@@ -53,17 +57,17 @@ export interface FlyerNode {
   props: Record<string, unknown>;
 }
 
-function h(type: string, props: Record<string, unknown>, ...children: Child[]): FlyerNode {
+export function h(type: string, props: Record<string, unknown>, ...children: Child[]): FlyerNode {
   const kids = children.filter((c) => c != null && c !== false) as (FlyerNode | string | number)[];
   return { type, props: { ...props, children: kids.length === 1 ? kids[0] : kids } };
 }
 
-const div = (style: Record<string, unknown>, ...children: Child[]) =>
+export const div = (style: Record<string, unknown>, ...children: Child[]) =>
   h("div", { style: { display: "flex", ...style } }, ...children);
 
 export const SIZE = 1080;
 
-const C = {
+export const C = {
   bg: "#020604",
   green: "#12B480",
   mint: "#34D399",
@@ -73,7 +77,7 @@ const C = {
 };
 
 /** Íconos de línea (viewBox 24), trazo en menta. */
-const ICON_PATHS: Record<string, string> = {
+export const ICON_PATHS: Record<string, string> = {
   cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
   ram: '<rect x="2" y="7" width="20" height="9" rx="1.5"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M4 16v3M20 16v3M9 16v2M15 16v2"/>',
   storage: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 15h6"/><circle cx="17" cy="15" r="1.2"/><path d="M3 11h18"/>',
@@ -88,7 +92,7 @@ const ICON_PATHS: Record<string, string> = {
   office: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
 };
 
-function icon(name: keyof typeof ICON_PATHS, size: number, color = C.mint, stroke = 1.7) {
+export function icon(name: keyof typeof ICON_PATHS, size: number, color = C.mint, stroke = 1.7) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round">${ICON_PATHS[name]}</svg>`;
   return h("img", { src: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`, width: size, height: size });
 }
@@ -210,7 +214,7 @@ function pill(text: string, iconName?: keyof typeof ICON_PATHS) {
   );
 }
 
-function modelSize(model: string) {
+export function modelSize(model: string) {
   const n = model.length;
   if (n <= 9) return 118;
   if (n <= 12) return 100;

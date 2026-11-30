@@ -23,6 +23,18 @@ export interface FlyerSpecs {
   charger?: boolean;
   office?: boolean;
   price?: string;
+  /** Diseño: "neon" (por defecto, el estilo de la maqueta) o "clasica". */
+  template?: FlyerTemplate;
+  /** Ajustes de la foto de la laptop, de -100 a 100. */
+  adjust?: FlyerAdjust;
+}
+
+export type FlyerTemplate = "neon" | "clasica";
+
+export interface FlyerAdjust {
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
 }
 
 export type FlyerStatus = "queued" | "cutting" | "ready" | "failed";
@@ -37,6 +49,18 @@ export interface Flyer {
   cutoutNote: string | null;
   error: string | null;
   createdAt: string;
+  /** URL de la portada subida a la tienda (si este flyer es la portada de una laptop). */
+  coverUrl: string | null;
+  coverProductId: string | null;
+  /** Las specs con las que se armó esa portada. */
+  coverSpecs: Partial<FlyerSpecs> | null;
+}
+
+export interface CoverResult {
+  coverUrl: string;
+  slug: string;
+  /** La laptop ya estaba publicada en Facebook: ese aviso no cambia solo. */
+  facebookPosted: boolean;
 }
 
 /** Una laptop de la tienda con lo necesario para su flyer. */
@@ -71,6 +95,9 @@ export interface FlyerClient {
   /** Sube una foto propia al bucket y devuelve su URL pública. */
   upload(file: File): Promise<string>;
   studioStatus(): Promise<StudioStatus>;
+  /** Arma el flyer en la nube y lo deja como primera foto de la laptop en la tienda. */
+  setCover(id: string, productId?: string): Promise<CoverResult>;
+  removeCover(id: string): Promise<void>;
 }
 
 /** Los campos sin los que la plantilla no arma el flyer. */
@@ -87,6 +114,11 @@ export function flyerImageUrl(specs: Partial<FlyerSpecs>, cutoutUrl: string): st
   const clean: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(specs)) {
     if (v === "" || v == null || v === false) continue;
+    if (k === "adjust") {
+      const adjust = Object.fromEntries(Object.entries(v as FlyerAdjust).filter(([, n]) => Number(n)));
+      if (Object.keys(adjust).length) clean.adjust = adjust;
+      continue;
+    }
     clean[k] = typeof v === "string" ? v.trim() : v;
   }
   const json = JSON.stringify({ s: clean, c: cutoutUrl });
@@ -95,6 +127,13 @@ export function flyerImageUrl(specs: Partial<FlyerSpecs>, cutoutUrl: string): st
     .replace(/\//g, "_")
     .replace(/=+$/, "");
   return `${FLYER_API}?d=${b64}`;
+}
+
+/** true si la portada se armó con otras specs (o ajustes) que las de ahora. */
+export function coverIsStale(f: Flyer, specs: Partial<FlyerSpecs>): boolean {
+  if (!f.coverUrl || !f.coverSpecs) return false;
+  const norm = (x: Partial<FlyerSpecs>) => new URL(flyerImageUrl(x, "x"), "http://x").searchParams.get("d");
+  return norm(f.coverSpecs) !== norm(specs);
 }
 
 export function fileNameFor(specs: Partial<FlyerSpecs>): string {

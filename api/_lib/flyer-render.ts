@@ -1,22 +1,44 @@
 import { ImageResponse } from "@vercel/og";
 import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 import { flyerTemplate, SIZE, type FlyerImage, type FlyerSpecs } from "./flyer-template.ts";
+import { neonBackgroundSvg, neonTemplate } from "./flyer-neon.ts";
 
 const asset = (name: string) => readFile(new URL(`../_assets/${name}`, import.meta.url));
 
-let cached: Promise<{ fonts: { name: string; data: ArrayBuffer; weight: 400 | 500 | 600 | 700 }[]; logo: FlyerImage }> | null = null;
+type Weight = 400 | 500 | 600 | 700;
+type Font = { name: string; data: ArrayBuffer; weight: Weight; style: "normal" | "italic" };
+
+let cached: Promise<{ fonts: Font[]; logo: FlyerImage; mark: FlyerImage; backdrop: FlyerImage }> | null = null;
 
 function loadAssets() {
   cached ??= (async () => {
-    const weights = [400, 500, 600, 700] as const;
+    const files: [string, Weight, "normal" | "italic"][] = [
+      ["archivo-narrow-400.woff", 400, "normal"],
+      ["archivo-narrow-500.woff", 500, "normal"],
+      ["archivo-narrow-600.woff", 600, "normal"],
+      ["archivo-narrow-700.woff", 700, "normal"],
+      ["archivo-narrow-600-italic.woff", 600, "italic"],
+      ["archivo-narrow-700-italic.woff", 700, "italic"],
+    ];
     const fonts = await Promise.all(
-      weights.map(async (weight) => {
-        const buf = await asset(`archivo-narrow-${weight}.woff`);
-        return { name: "Archivo Narrow", data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer, weight };
+      files.map(async ([file, weight, style]) => {
+        const buf = await asset(file);
+        const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+        return { name: "Archivo Narrow", data, weight, style };
       }),
     );
-    const logoBytes = new Uint8Array(await asset("logo-revolt.png"));
-    return { fonts, logo: { src: toDataUrl(logoBytes, "image/png"), ...pngSize(logoBytes) } };
+    const image = async (file: string) => {
+      const bytes = new Uint8Array(await asset(file));
+      return { src: toDataUrl(bytes, "image/png"), ...pngSize(bytes) };
+    };
+    const backdrop = await sharp(Buffer.from(neonBackgroundSvg())).jpeg({ quality: 92 }).toBuffer();
+    return {
+      fonts,
+      logo: await image("logo-revolt.png"),
+      mark: await image("logo-mark.png"),
+      backdrop: { src: toDataUrl(backdrop, "image/jpeg"), width: SIZE, height: SIZE },
+    };
   })();
   return cached;
 }
@@ -33,10 +55,49 @@ export function pngSize(bytes: Uint8Array): { width: number; height: number } {
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
+const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
+
+/**
+ * Brillo, contraste y saturación sobre la laptop recortada (cada uno de -100
+ * a 100). Para fotos "quemadas": bajar brillo y subir un poco el contraste.
+ * Solo toca el color: la transparencia del recorte queda igual. De paso la
+ * achica a lo que ocupa en el flyer (más liviano de armar).
+ */
+async function prepareCutout(png: Uint8Array, adjust: FlyerSpecs["adjust"]): Promise<FlyerImage> {
+  const b = (adjust?.brightness ?? 0) / 100;
+  const c = (adjust?.contrast ?? 0) / 100;
+  const s = (adjust?.saturation ?? 0) / 100;
+  let img = sharp(png).ensureAlpha().resize({ width: 1100, height: 1100, fit: "inside", withoutEnlargement: true });
+
+  if (b || c || s) {
+    const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+    const bright = 1 + b * 0.6;
+    const contrast = 1 + c;
+    const sat = 1 + s;
+    for (let i = 0; i < data.length; i += 4) {
+      let r = data[i] * bright;
+      let g = data[i + 1] * bright;
+      let bl = data[i + 2] * bright;
+      r = (r - 128) * contrast + 128;
+      g = (g - 128) * contrast + 128;
+      bl = (bl - 128) * contrast + 128;
+      const gray = 0.299 * r + 0.587 * g + 0.114 * bl;
+      data[i] = clamp(gray + (r - gray) * sat);
+      data[i + 1] = clamp(gray + (g - gray) * sat);
+      data[i + 2] = clamp(gray + (bl - gray) * sat);
+    }
+    img = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
+  }
+
+  const out = await img.png({ compressionLevel: 6 }).toBuffer({ resolveWithObject: true });
+  return { src: toDataUrl(out.data, "image/png"), width: out.info.width, height: out.info.height };
+}
+
 /** El flyer en PNG: plantilla + specs + la laptop ya recortada (PNG con transparencia). */
 export async function renderFlyer(specs: FlyerSpecs, cutoutPng: Uint8Array): Promise<ImageResponse> {
-  const { fonts, logo } = await loadAssets();
-  const laptop = { src: toDataUrl(cutoutPng, "image/png"), ...pngSize(cutoutPng) };
+  pngSize(cutoutPng);
+  const [{ fonts, logo, mark, backdrop }, laptop] = await Promise.all([loadAssets(), prepareCutout(cutoutPng, specs.adjust)]);
+  const tree = specs.template === "clasica" ? flyerTemplate(specs, laptop, logo) : neonTemplate(specs, laptop, logo, mark, backdrop);
   // deno-lint-ignore no-explicit-any
-  return new ImageResponse(flyerTemplate(specs, laptop, logo) as any, { width: SIZE, height: SIZE, fonts });
+  return new ImageResponse(tree as any, { width: SIZE, height: SIZE, fonts });
 }

@@ -2,7 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PublishClient, StoreLaptop } from "../domain/publish-types";
 import {
+  coverIsStale,
   fileNameFor,
+  type FlyerAdjust,
+  type FlyerTemplate,
   flyerImageUrl,
   missingFields,
   priceText,
@@ -88,7 +91,11 @@ async function startNew() {
   draft.value = {};
   message.value = null;
   errorMessage.value = null;
-  if (catalog.value.length === 0) {
+  await loadCatalog();
+}
+
+async function loadCatalog() {
+  if (catalog.value.length === 0 && !catalogLoading.value) {
     catalogLoading.value = true;
     try {
       catalog.value = (await props.publishClient.storeCatalog()).sort(
@@ -199,6 +206,87 @@ function setFlag(key: "charger" | "office", value: boolean) {
   draft.value[key] = value;
   dirty.value = true;
 }
+const TEMPLATES: { id: FlyerTemplate; label: string }[] = [
+  { id: "neon", label: "Neón" },
+  { id: "clasica", label: "Clásica" },
+];
+function setTemplate(t: FlyerTemplate) {
+  draft.value.template = t;
+  dirty.value = true;
+}
+
+// Ajustes de la foto (fotos "quemadas": bajar brillo, subir contraste).
+const ADJUSTS: { key: keyof FlyerAdjust; label: string }[] = [
+  { key: "brightness", label: "Brillo" },
+  { key: "contrast", label: "Contraste" },
+  { key: "saturation", label: "Saturación" },
+];
+function setAdjust(key: keyof FlyerAdjust, value: number) {
+  draft.value.adjust = { ...draft.value.adjust, [key]: value };
+  dirty.value = true;
+}
+function resetAdjust() {
+  draft.value.adjust = {};
+  dirty.value = true;
+}
+/** Punto de partida para una foto sobreexpuesta. */
+function fixBurned() {
+  draft.value.adjust = { brightness: -18, contrast: 22, saturation: 10 };
+  dirty.value = true;
+}
+
+// ---- Portada en la tienda (y por lo tanto en Facebook) -------------------------
+const coverBusy = ref(false);
+const coverProductId = ref("");
+const coverStale = computed(() => (selected.value ? coverIsStale(selected.value, draft.value) : false));
+const coverProductName = computed(() => {
+  const id = selected.value?.coverProductId ?? selected.value?.productId;
+  return catalog.value.find((l) => l.productId === id)?.name ?? null;
+});
+watch(selected, (f) => {
+  if (f && !f.productId && !f.coverProductId) loadCatalog();
+});
+
+async function setCover() {
+  if (!selected.value) return;
+  coverBusy.value = true;
+  errorMessage.value = null;
+  message.value = null;
+  try {
+    // La portada se arma con lo guardado: primero se guardan los cambios.
+    if (dirty.value) {
+      await props.client.save(selected.value.id, draft.value);
+      dirty.value = false;
+    }
+    const result = await props.client.setCover(selected.value.id, coverProductId.value || undefined);
+    await reloadList();
+    message.value =
+      `Listo: es la primera foto de la laptop en revolt-laptops.com/laptops/${result.slug}. ` +
+      (result.facebookPosted
+        ? "Ya estaba publicada en Facebook: ese aviso no cambia solo; las próximas publicaciones sí salen con el flyer."
+        : "Facebook la va a usar cuando la publique.");
+  } catch (err) {
+    errorMessage.value = `No se pudo poner de portada: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    coverBusy.value = false;
+  }
+}
+
+async function removeCover() {
+  if (!selected.value) return;
+  coverBusy.value = true;
+  errorMessage.value = null;
+  try {
+    await props.client.removeCover(selected.value.id);
+    await reloadList();
+    message.value = "Portada quitada: la laptop vuelve a sus fotos de antes.";
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : String(err);
+  } finally {
+    coverBusy.value = false;
+  }
+}
+
 function useStorePrice() {
   if (source.value) setField("price", priceText(source.value));
 }
@@ -432,6 +520,50 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
               </button>
               <button type="button" class="ghost danger" @click="remove">Borrar</button>
             </div>
+
+            <section class="cover" :class="{ on: !!selected.coverUrl }">
+              <template v-if="selected.coverUrl">
+                <p>
+                  <strong>✓ Es la portada en la tienda</strong>
+                  <span v-if="coverProductName"> · {{ coverProductName }}</span>
+                </p>
+                <p v-if="coverStale || dirty" class="stale">Cambiaste el flyer: la portada todavía es la versión anterior.</p>
+                <div class="actions">
+                  <button
+                    v-if="coverStale || dirty"
+                    type="button"
+                    class="primary"
+                    :disabled="coverBusy || !previewUrl"
+                    @click="setCover"
+                  >
+                    {{ coverBusy ? "Subiendo…" : "Actualizar portada" }}
+                  </button>
+                  <button type="button" class="ghost" :disabled="coverBusy" @click="removeCover">Quitar portada</button>
+                </div>
+              </template>
+              <template v-else>
+                <p>
+                  <strong>Portada</strong> · queda como primera foto en la tienda, y Facebook la usa al publicar.
+                </p>
+                <label v-if="!selected.productId" class="cover-pick">
+                  <span>¿De qué laptop de la tienda?</span>
+                  <select v-model="coverProductId">
+                    <option value="" disabled>{{ catalogLoading ? "Leyendo la tienda…" : "Elige la laptop" }}</option>
+                    <option v-for="l in catalog" :key="l.productId" :value="l.productId">{{ l.name }}</option>
+                  </select>
+                </label>
+                <div class="actions">
+                  <button
+                    type="button"
+                    class="primary"
+                    :disabled="coverBusy || !previewUrl || (!selected.productId && !coverProductId)"
+                    @click="setCover"
+                  >
+                    {{ coverBusy ? "Subiendo a la tienda…" : "Poner de portada" }}
+                  </button>
+                </div>
+              </template>
+            </section>
           </div>
 
           <p v-if="message" class="hint ok">{{ message }}</p>
@@ -443,6 +575,40 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
             class="specs"
             @submit.prevent="mode === 'new' ? create() : save()"
           >
+            <fieldset class="looks">
+              <legend class="label">Diseño</legend>
+              <div class="segmented" role="radiogroup" aria-label="Diseño del flyer">
+                <button
+                  v-for="t in TEMPLATES"
+                  :key="t.id"
+                  type="button"
+                  role="radio"
+                  :aria-checked="(draft.template ?? 'neon') === t.id"
+                  :class="{ active: (draft.template ?? 'neon') === t.id }"
+                  @click="setTemplate(t.id)"
+                >
+                  {{ t.label }}
+                </button>
+              </div>
+            </fieldset>
+            <fieldset class="looks">
+              <legend class="label">Ajustes de la foto</legend>
+              <label v-for="a in ADJUSTS" :key="a.key" class="slider">
+                <span>{{ a.label }} <b class="mono">{{ draft.adjust?.[a.key] ?? 0 }}</b></span>
+                <input
+                  type="range"
+                  min="-60"
+                  max="60"
+                  step="2"
+                  :value="draft.adjust?.[a.key] ?? 0"
+                  @input="setAdjust(a.key, Number(($event.target as HTMLInputElement).value))"
+                />
+              </label>
+              <div class="actions">
+                <button type="button" class="mini" @click="fixBurned">Foto quemada</button>
+                <button type="button" class="mini" @click="resetAdjust">Restablecer</button>
+              </div>
+            </fieldset>
             <fieldset v-for="g in FIELD_GROUPS" :key="g.title">
               <legend class="label">{{ g.title }}</legend>
               <label v-for="f in g.fields" :key="f.key" :class="{ wide: f.wide }">
@@ -956,6 +1122,79 @@ code {
   background: var(--surface);
   border-radius: 4px;
   padding: 1px 5px;
+}
+
+.cover {
+  max-width: 540px;
+  padding: 12px 14px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.cover.on {
+  border-style: solid;
+  border-color: var(--good);
+}
+.cover p {
+  margin: 0 0 8px;
+}
+.cover .stale {
+  color: var(--warn);
+}
+.cover-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.cover-pick select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule-strong);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.segmented {
+  display: inline-flex;
+  grid-column: 1 / -1;
+  justify-self: start;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.segmented button {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 16px;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 0;
+  cursor: pointer;
+}
+.segmented button + button {
+  border-left: 1px solid var(--rule-strong);
+}
+.segmented button.active {
+  color: var(--surface);
+  background: var(--link);
+}
+.specs label.slider {
+  gap: 4px;
+}
+.slider b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.slider input[type="range"] {
+  width: 100%;
+  accent-color: var(--link);
+}
+.looks .actions {
+  grid-column: 1 / -1;
 }
 
 .primary {

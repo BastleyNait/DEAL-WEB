@@ -1,5 +1,9 @@
 {
   "functions": {
-    "api/flyer.ts": { "includeFiles": "api/_assets/**", "memory": 1024, "maxDuration": 30 }
+    "api/flyer.ts": {
+      "includeFiles": "api/_assets/**",
+      "memory": 1024,
+      "maxDuration": 60
+    }
   }
 }

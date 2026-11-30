@@ -44,6 +44,15 @@ function clean(raw: unknown): FlyerSpecs | null {
   }
   out.charger = input.charger === true;
   out.office = input.office === true;
+  out.template = input.template === "clasica" ? "clasica" : "neon";
+  if (input.adjust && typeof input.adjust === "object") {
+    const adjust: Record<string, number> = {};
+    for (const key of ["brightness", "contrast", "saturation"]) {
+      const v = Number((input.adjust as Record<string, unknown>)[key]);
+      if (Number.isFinite(v) && v !== 0) adjust[key] = Math.max(-100, Math.min(100, Math.round(v)));
+    }
+    if (Object.keys(adjust).length) out.adjust = adjust;
+  }
   if (!out.brand || !out.model || !out.cpu || !out.ram || !out.storage) return null;
   return out as unknown as FlyerSpecs;
 }

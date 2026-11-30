@@ -1,4 +1,4 @@
-import type { Flyer, FlyerClient, FlyerSource, FlyerSpecs, StudioStatus } from "../domain/flyer";
+import type { CoverResult, Flyer, FlyerClient, FlyerSource, FlyerSpecs, StudioStatus } from "../domain/flyer";
 
 interface FlyerRow {
   id: string;
@@ -10,6 +10,9 @@ interface FlyerRow {
   cutout_note: string | null;
   error: string | null;
   created_at: string;
+  cover_url: string | null;
+  cover_product_id: string | null;
+  cover_specs: Partial<FlyerSpecs> | null;
 }
 
 /** El recortador late cada 20 s; si el último latido es más viejo que esto, está apagado. */
@@ -38,6 +41,9 @@ export class SupabaseFlyerClient implements FlyerClient {
       cutoutNote: r.cutout_note,
       error: r.error,
       createdAt: r.created_at,
+      coverUrl: r.cover_url,
+      coverProductId: r.cover_product_id,
+      coverSpecs: r.cover_specs,
     }));
   }
 
@@ -69,6 +75,14 @@ export class SupabaseFlyerClient implements FlyerClient {
     const res = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": file.type }, body: file });
     if (!res.ok) throw new Error(`No se pudo subir la foto (${res.status}).`);
     return publicUrl;
+  }
+
+  async setCover(id: string, productId?: string): Promise<CoverResult> {
+    return (await this.call({ action: "flyer-set-cover", id, ...(productId ? { productId } : {}) })) as CoverResult;
+  }
+
+  async removeCover(id: string): Promise<void> {
+    await this.call({ action: "flyer-remove-cover", id });
   }
 
   async studioStatus(): Promise<StudioStatus> {
