@@ -280,6 +280,14 @@ async function remove() {
   startNew();
 }
 
+// El aviso "tu PC lo está recortando" sobra cuando el recorte ya llegó.
+watch(
+  () => selected.value?.status,
+  (status, before) => {
+    if (status === "ready" && before && before !== "ready") message.value = null;
+  },
+);
+
 const thumbOf = (f: Flyer) => f.cutoutUrl ?? f.sourceUrl;
 const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).join(" ") || "Sin nombre";
 </script>
