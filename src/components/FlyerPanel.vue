@@ -736,13 +736,15 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
 }
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
   padding: 14px 18px;
   border-bottom: 1px solid var(--rule);
 }
 .head-main {
   flex: 1;
+  min-width: 0;
 }
 .head-main h2 {
   margin: 0 0 3px;
