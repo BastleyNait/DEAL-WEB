@@ -287,6 +287,33 @@ async function removeCover() {
   }
 }
 
+// El navegador no puede correr comandos en tu PC: se baja un .cmd que, con
+// doble clic, ejecuta public/recortador/instalar.ps1 (clona o actualiza
+// DEAL-STUDIO, instala dependencias y prende el recortador).
+const installMessage = ref("");
+const installCommand = `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm ${window.location.origin}/recortador/instalar.ps1 | iex"`;
+
+function downloadInstaller() {
+  const cmd = `@echo off\r\ntitle Recortador REVOLT\r\n${installCommand}\r\npause\r\n`;
+  const url = URL.createObjectURL(new Blob([cmd], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "recortador-revolt.cmd";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  installMessage.value =
+    "Abre recortador-revolt.cmd (doble clic). Si Windows avisa, pon \"Más información\" → \"Ejecutar de todas formas\". La primera vez tarda varios minutos.";
+}
+
+async function copyInstallCommand() {
+  try {
+    await navigator.clipboard.writeText(installCommand);
+    installMessage.value = "Comando copiado: pégalo en PowerShell y presiona Enter.";
+  } catch {
+    installMessage.value = installCommand;
+  }
+}
+
 function useStorePrice() {
   if (source.value) setField("price", priceText(source.value));
 }
@@ -400,6 +427,9 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
                 : "Recortador apagado"
           }}
         </span>
+        <button type="button" class="mini" title="Baja el instalador: clona o actualiza DEAL-STUDIO, instala y lo prende" @click="downloadInstaller">
+          ⬇ Instalar recortador
+        </button>
         <button type="button" class="close" aria-label="Cerrar" @click="emit('close')">✕</button>
       </header>
 
@@ -421,12 +451,17 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
         </aside>
 
         <section class="main">
+          <p v-if="installMessage" class="hint ok install-msg">{{ installMessage }}</p>
           <div v-if="!studio.online && studioLoaded" class="notice">
             <p>
-              El recortador corre en tu PC. Para prenderlo, abre una terminal en la carpeta
-              <code>DEAL-STUDIO</code> y corre <code>.\iniciar.ps1</code>. Puedes crear flyers igual: quedan en
-              cola hasta que lo prendas.
+              El recortador corre en tu PC. Baja el instalador y ábrelo: si el repo <code>DEAL-STUDIO</code> no está lo
+              clona, instala lo que falte y lo prende (si ya está, lo actualiza y lo prende). Puedes crear flyers
+              igual: quedan en cola hasta que lo prendas.
             </p>
+            <div class="install-row">
+              <button type="button" class="primary" @click="downloadInstaller">⬇ Instalar / prender recortador</button>
+              <button type="button" class="mini" @click="copyInstallCommand">Copiar comando de PowerShell</button>
+            </div>
           </div>
 
           <!-- ===== Nuevo ===== -->
@@ -1093,6 +1128,16 @@ legend {
 .empty {
   font-size: 13px;
   color: var(--ink-2);
+}
+.install-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.install-msg {
+  margin: 0 0 10px;
+  user-select: all;
 }
 .notice {
   margin: 0 0 12px;

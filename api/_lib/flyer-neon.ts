@@ -5,7 +5,7 @@
  * acción — pero sin sus errores: nada de logos de Intel o Windows, nada que no
  * sea cierto de la unidad (batería, cargador y Office solo si se marcan).
  */
-import { div, h, SIZE, type FlyerImage, type FlyerNode, type FlyerSpecs } from "./flyer-template.ts";
+import { div, h, SIZE, splitThinkPad, thinkPadImg, type FlyerImage, type FlyerNode, type FlyerSpecs } from "./flyer-template.ts";
 
 const N = {
   mint: "#3EF0B0",
@@ -232,6 +232,30 @@ function titleSize(text: string) {
   return 58;
 }
 
+/**
+ * Marca en blanco y modelo en verde; si dice ThinkPad, va el logo oficial en
+ * vez de la palabra (en la marca o al inicio del modelo).
+ */
+function titleParts(specs: FlyerSpecs, size: number, thinkpad?: FlyerImage): FlyerNode[] {
+  const word = (text: string, color: string) =>
+    div({ fontSize: size, fontWeight: 700, fontStyle: "italic", color, letterSpacing: -1 }, text);
+  const logo = (img: FlyerImage) => thinkPadImg(img, size * 1.1, { marginBottom: Math.round(size * 0.05) });
+  const inBrand = thinkpad ? splitThinkPad(specs.brand) : null;
+  if (thinkpad && inBrand) {
+    return [
+      inBrand.before ? word(inBrand.before, N.text) : null,
+      logo(thinkpad),
+      inBrand.after ? word(inBrand.after, N.text) : null,
+      word(specs.model, N.mint),
+    ].filter(Boolean) as FlyerNode[];
+  }
+  const inModel = thinkpad ? splitThinkPad(specs.model) : null;
+  if (thinkpad && inModel && !inModel.before) {
+    return [word(specs.brand, N.text), logo(thinkpad), ...(inModel.after ? [word(inModel.after, N.mint)] : [])];
+  }
+  return [word(specs.brand, N.text), word(specs.model, N.mint)];
+}
+
 const LAPTOP_BOX = { left: 24, top: 360, width: 610, height: NEON_FLOOR_Y - 360 };
 
 export function neonTemplate(
@@ -240,6 +264,7 @@ export function neonTemplate(
   logo: FlyerImage,
   mark: FlyerImage,
   backdrop: FlyerImage,
+  thinkpad?: FlyerImage,
 ): FlyerNode {
   const rows: Row[] = [
     { icon: "cpu", label: "Procesador", value: specs.cpu, detail: specs.cpuDetail },
@@ -330,9 +355,8 @@ export function neonTemplate(
     div(
       { position: "absolute", left: 40, right: 40, top: 150, flexDirection: "column", alignItems: "center" },
       div(
-        { flexWrap: "wrap", justifyContent: "center", alignItems: "baseline", columnGap: tSize * 0.22, lineHeight: 1 },
-        div({ fontSize: tSize, fontWeight: 700, fontStyle: "italic", color: N.text, letterSpacing: -1 }, specs.brand),
-        div({ fontSize: tSize, fontWeight: 700, fontStyle: "italic", color: N.mint, letterSpacing: -1 }, specs.model),
+        { flexWrap: "wrap", justifyContent: "center", alignItems: "flex-end", columnGap: tSize * 0.22, lineHeight: 1 },
+        ...titleParts(specs, tSize, thinkpad),
       ),
       specs.tagline
         ? div(

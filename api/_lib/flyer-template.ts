@@ -238,7 +238,22 @@ function fit(img: FlyerImage) {
   };
 }
 
-export function flyerTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: FlyerImage): FlyerNode {
+/**
+ * "Lenovo ThinkPad" -> { before: "Lenovo", after: "" }: dónde va el logo de
+ * ThinkPad en vez de la palabra. null si el texto no la tiene.
+ */
+export function splitThinkPad(text: string): { before: string; after: string } | null {
+  const m = /^(.*?)\s*\bthink\s*pad\b\s*(.*)$/i.exec(text);
+  return m ? { before: m[1].trim(), after: m[2].trim() } : null;
+}
+
+/** El logo de ThinkPad a la altura de las mayúsculas de un texto de `fontSize`. */
+export function thinkPadImg(logo: FlyerImage, fontSize: number, extra: Record<string, unknown> = {}): FlyerNode {
+  const height = Math.round(fontSize * 0.72);
+  return h("img", { src: logo.src, height, width: Math.round((logo.width / logo.height) * height), style: extra });
+}
+
+export function flyerTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: FlyerImage, thinkpad?: FlyerImage): FlyerNode {
   const rowData = [
     { icon: "cpu", label: "Procesador", value: specs.cpu, detail: specs.cpuDetail },
     { icon: "ram", label: "Memoria RAM", value: specs.ram, detail: specs.ramDetail },
@@ -324,10 +339,18 @@ export function flyerTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: Flyer
     // Título.
     div(
       { position: "absolute", left: 60, top: 140, width: 960, flexDirection: "column" },
-      div(
-        { fontSize: 30, fontWeight: 600, letterSpacing: 6, color: C.mint, textTransform: "uppercase" },
-        specs.brand,
-      ),
+      (() => {
+        const tp = thinkpad ? splitThinkPad(specs.brand) : null;
+        if (!tp || !thinkpad) {
+          return div({ fontSize: 30, fontWeight: 600, letterSpacing: 6, color: C.mint, textTransform: "uppercase" }, specs.brand);
+        }
+        return div(
+          { alignItems: "flex-end", gap: 14, fontSize: 30, fontWeight: 600, letterSpacing: 6, color: C.mint, textTransform: "uppercase" },
+          tp.before ? div({}, tp.before) : null,
+          thinkPadImg(thinkpad, 40, { marginBottom: 5 }),
+          tp.after ? div({}, tp.after) : null,
+        );
+      })(),
       div(
         { fontSize: modelSize(specs.model), fontWeight: 700, lineHeight: 0.95, letterSpacing: -1.5, marginTop: 4 },
         specs.model,
