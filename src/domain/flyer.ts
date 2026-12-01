@@ -258,7 +258,7 @@ export const THINKPAD_SERIES: (ThinkPadSeries & { re: RegExp })[] = [
   {
     re: /^x1\b/i,
     series: "X1",
-    hook: "Ejecutiva Elite",
+    hook: "Gama Premium",
     focus: "Máxima distinción, ligereza extrema y acabados top",
     idealClient: "Gerentes, directivos, usuarios exigentes",
     highlights: ["Materiales de alta ingeniería", "Peso pluma", "Pantalla y diseño superior"],
