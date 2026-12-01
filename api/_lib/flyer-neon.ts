@@ -273,6 +273,47 @@ function titleParts(specs: FlyerSpecs, size: number, thinkpad?: FlyerImage): Fly
   return [word(specs.brand, N.text), word(specs.model, N.mint)];
 }
 
+
+// ---- La gráfica dedicada va destacada: logo grande y la VRAM en grande ----
+/** Verde de NVIDIA: solo cuando la gráfica es NVIDIA (lleva su logo). */
+const NV = "#76B900";
+function vramOf(specs: FlyerSpecs): string | null {
+  const m = `${specs.gpuDetail ?? ""} ${specs.gpu ?? ""}`.match(/(\d{1,2})\s?GB/i);
+  return m ? `${m[1]}GB` : null;
+}
+function gpuCard(row: Row, z: ReturnType<typeof sizing>, vram: string | null) {
+  const cell = z.iconCell + 22;
+  // Con logo NVIDIA, su verde; si no (AMD, Intel), el verde de la tienda.
+  const c = row.logo ? { main: NV, rgb: "118,185,0", bg: "rgba(40,64,6,0.92), rgba(6,18,4,0.94)" }
+    : { main: N.mint, rgb: "62,240,176", bg: "rgba(10,52,40,0.92), rgba(2,16,12,0.94)" };
+  const name = row.logo ? row.value.replace(/^NVIDIA\s+/i, "") : row.value;
+  return div(
+    {
+      alignItems: "center",
+      padding: `${z.pad + 2}px 0 ${z.pad + 2}px 0`,
+      borderRadius: 22,
+      border: `3px solid ${c.main}`,
+      backgroundImage: `linear-gradient(135deg, ${c.bg})`,
+      boxShadow: `0 0 26px rgba(${c.rgb},0.65), 0 0 3px ${c.main}`,
+    },
+    div({ width: cell, flexShrink: 0, justifyContent: "center", alignItems: "center" },
+      row.logo ? fitImg(row.logo, cell - 16, Math.round(z.icon * 1.75)) : glowIcon(row.icon, z.icon)),
+    div({ width: 1.5, alignSelf: "stretch", margin: "4px 14px 4px 0", backgroundColor: `rgba(${c.rgb},0.45)` }),
+    div(
+      { flexDirection: "column", flexGrow: 1, minWidth: 0 },
+      div({ fontSize: z.label, fontWeight: 500, color: N.soft, lineHeight: 1.1 }, row.label),
+      div({ fontSize: name.length > 20 ? z.value * 0.6 : name.length > 16 ? z.value * 0.7 : z.value * 0.85, fontWeight: 700, color: N.text, lineHeight: 1.05 }, name),
+    ),
+    vram
+      ? div(
+          { flexDirection: "column", flexShrink: 0, alignItems: "center", justifyContent: "center", alignSelf: "stretch", padding: "0 16px", marginLeft: 8,
+            borderLeft: `1.5px solid rgba(${c.rgb},0.45)` },
+          div({ fontSize: z.value * 1.55, fontWeight: 700, fontStyle: "italic", color: c.main, lineHeight: 0.95, letterSpacing: -1 }, vram),
+          div({ fontSize: z.label, fontWeight: 700, color: N.text, letterSpacing: 3, lineHeight: 1.1 }, "VRAM"),
+        )
+      : null,
+  );
+}
 const LAPTOP_BOX = { left: 24, top: 360, width: 610, height: NEON_FLOOR_Y - 360 };
 
 export function neonTemplate(
@@ -401,7 +442,8 @@ export function neonTemplate(
         justifyContent: "center",
         gap: z.gap,
       },
-      ...rows.map((r) => card(r, z)),
+      ...rows.map((r) =>
+        r.icon === "gpu" ? gpuCard(r, z, vramOf(specs)) : card(r, z)),
     ),
 
     // Lo que asegura la tienda.
