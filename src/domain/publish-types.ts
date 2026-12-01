@@ -20,6 +20,8 @@ export interface PublishResult {
 export interface PublishClient {
   /** Prende o apaga "Auto-publicar" del publicador de Facebook. */
   setAutoPublish(enabled: boolean): Promise<void>;
+  /** Prende o apaga "Varias ciudades": apagado publica solo en Arequipa. */
+  setMultiLocation(enabled: boolean): Promise<void>;
   resolve(url: string): Promise<ResolvedListing>;
   publish(input: {
     itemId: string;
@@ -113,6 +115,8 @@ export interface PublisherStatus {
   currentTitle: string | null;
   /** Interruptor "Auto-publicar": publica sin esperar el click en Facebook. */
   autoPublish: boolean;
+  /** Interruptor "Varias ciudades": además de Arequipa, publica en las demás ciudades. */
+  multiLocation: boolean;
 }
 
 /** Puerto: ¿está encendido el publicador de tu PC y qué está haciendo? */

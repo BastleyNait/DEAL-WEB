@@ -151,6 +151,31 @@ async function toggleAutoPublish() {
   }
 }
 
+// "Varias ciudades": igual que Auto-publicar, se muestra al toque lo elegido.
+const multiOverride = ref<boolean | null>(null);
+const multiLocation = computed(() => multiOverride.value ?? props.publisher.multiLocation);
+const multiSaving = ref(false);
+watch(
+  () => props.publisher.multiLocation,
+  (v) => {
+    if (multiOverride.value === v) multiOverride.value = null;
+  },
+);
+async function toggleMultiLocation() {
+  const next = !multiLocation.value;
+  multiOverride.value = next;
+  multiSaving.value = true;
+  errorMessage.value = null;
+  try {
+    await props.client.setMultiLocation(next);
+  } catch (err) {
+    multiOverride.value = null;
+    errorMessage.value = `No se pudo cambiar Varias ciudades: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    multiSaving.value = false;
+  }
+}
+
 const busy = ref(false);
 const message = ref<string | null>(null);
 const errorMessage = ref<string | null>(null);
@@ -239,6 +264,27 @@ const queueAllPending = () =>
               autoPublish
                 ? "Publica solo, sin esperar tu click en Facebook."
                 : "Se detiene antes de publicar cada aviso hasta que toques Publicar."
+            }}</span>
+          </span>
+        </label>
+
+        <label class="auto" :class="{ on: multiLocation }">
+          <button
+            type="button"
+            role="switch"
+            class="switch"
+            :aria-checked="multiLocation"
+            :disabled="multiSaving"
+            @click="toggleMultiLocation"
+          >
+            <span class="knob" aria-hidden="true"></span>
+          </button>
+          <span class="auto-text">
+            <strong>Varias ciudades</strong>
+            <span>{{
+              multiLocation
+                ? "Arequipa primero y después las demás ciudades, cada una con el aviso un poco cambiado para que Facebook no lo bloquee como repetido."
+                : "Publica solo en Arequipa."
             }}</span>
           </span>
         </label>
