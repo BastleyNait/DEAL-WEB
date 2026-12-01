@@ -158,6 +158,7 @@ const MODEL_PATTERNS: { re: RegExp; brand: string; model: (m: RegExpMatchArray) 
     model: (m) => tidyGen(m[1]),
   },
   { re: /\bthink\s*pad\s+(yoga\s+[a-z0-9]+(?:\s*(?:gen|g)\s*\d)?)/i, brand: "Lenovo ThinkPad", model: (m) => tidyGen(m[1]) },
+  { re: /\bthink\s*book\s+(1[3-6]\s*g\d{1,2}(?:\s+[a-z]{3})?)/i, brand: "Lenovo ThinkBook", model: (m) => m[1].toUpperCase().replace(/\s+/g, " ") },
   { re: /\blatitude\s+(\d{4}(?:\s*2[\s-]in[\s-]1)?)/i, brand: "Dell Latitude", model: (m) => m[1] },
   { re: /\bprecision\s+(\d{4})/i, brand: "Dell Precision", model: (m) => m[1] },
   { re: /\belitebook\s+((?:x360\s+)?\d{3,4}\s*g\d{1,2})/i, brand: "HP EliteBook", model: (m) => m[1].toUpperCase().replace("X360", "x360") },
@@ -320,7 +321,9 @@ export function specsFromStore(src: FlyerSource): Partial<FlyerSpecs> {
   const { brand, model } = findModel(text, src.brand);
   const ddr = text.match(/\bddr\s?([345])\b/i);
   const storage = src.storage ?? "";
-  const gpu = src.gpu ?? gpuFromText(src.descriptionText);
+  // La gráfica integrada (Intel UHD/Iris, Radeon Graphics) no va como "dedicada".
+  const storeGpu = src.gpu && !/\b(uhd|iris|hd graphics|integrad)|^amd radeon graphics$|^radeon graphics$/i.test(src.gpu.trim()) ? src.gpu : null;
+  const gpu = storeGpu ?? gpuFromText(src.descriptionText);
   const gpuVram = gpu?.match(/(\d{1,2})\s?GB/i)?.[1];
   const series = thinkPadSeries(brand, model);
   return {
@@ -335,7 +338,7 @@ export function specsFromStore(src: FlyerSource): Partial<FlyerSpecs> {
         ? "Con gráfica dedicada para diseño y edición"
         : "Para trabajo, universidad y programación",
     ...cpuOf(src.processor, text),
-    ram: src.ram ?? "",
+    ram: (src.ram ?? "").replace(/\s*ram\s*$/i, ""),
     ramDetail: ddr ? `DDR${ddr[1]}` : undefined,
     storage: storage && !/ssd|hdd|nvme/i.test(storage) ? `${storage} SSD` : storage,
     storageDetail: /nvme/i.test(text) ? "NVMe" : undefined,
