@@ -175,6 +175,7 @@ const FIELD_GROUPS: { title: string; fields: Field[] }[] = [
     fields: [
       { key: "brand", label: "Marca / línea *", placeholder: "Lenovo ThinkPad" },
       { key: "model", label: "Modelo *", placeholder: "E14 Gen 2" },
+      { key: "hook", label: "Gancho (arriba a la derecha)", placeholder: "Workstation Pro" },
       { key: "tagline", label: "Frase corta", placeholder: "Para trabajo, universidad y programación", wide: true },
     ],
   },

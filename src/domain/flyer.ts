@@ -8,6 +8,8 @@
 export interface FlyerSpecs {
   brand: string;
   model: string;
+  /** Gancho de arriba a la derecha ("Workstation Pro"); la última palabra va en verde. */
+  hook?: string;
   tagline?: string;
   cpu: string;
   cpuDetail?: string;
@@ -239,6 +241,80 @@ function isProGpu(gpu: string | null): boolean {
   return !!gpu && /quadro|rtx\s*a\d|\b[tp]\d{3,4}\b|radeon\s+pro/i.test(gpu);
 }
 
+// ---- Series de ThinkPad: gancho y enfoque comercial -----------------------
+
+export interface ThinkPadSeries {
+  series: string;
+  /** Título gancho del flyer. */
+  hook: string;
+  /** Frase corta bajo el título. */
+  focus: string;
+  idealClient: string;
+  highlights: string[];
+}
+
+/** La guía comercial del dueño, por serie (de la más específica a la más general). */
+export const THINKPAD_SERIES: (ThinkPadSeries & { re: RegExp })[] = [
+  {
+    re: /^x1\b/i,
+    series: "X1",
+    hook: "Ejecutiva Elite",
+    focus: "Máxima distinción, ligereza extrema y acabados top",
+    idealClient: "Gerentes, directivos, usuarios exigentes",
+    highlights: ["Materiales de alta ingeniería", "Peso pluma", "Pantalla y diseño superior"],
+  },
+  {
+    re: /^p\d/i,
+    series: "P",
+    hook: "Workstation Pro",
+    focus: "Potencia bruta para proyectos exigentes",
+    idealClient: "Ingenieros, arquitectos, diseñadores, editores",
+    highlights: ["Gráficos dedicados de alto nivel", "Rendimiento extremo", "Certificada para CAD, 3D y render"],
+  },
+  {
+    re: /^t\d/i,
+    series: "T",
+    hook: "Estándar Corporativo",
+    focus: "La favorita de las empresas por su resistencia",
+    idealClient: "Ejecutivos, analistas, trabajo intensivo",
+    highlights: ["Construcción ultra resistente", "Batería de larga duración", "Seguridad de nivel empresarial"],
+  },
+  {
+    re: /^x\d/i,
+    series: "X",
+    hook: "Movilidad Total",
+    focus: "Compacta, ligera y lista para cualquier lugar",
+    idealClient: "Consultores, viajeros, trabajo en movimiento",
+    highlights: ["Súper liviana y fácil de llevar", "Formato compacto", "Gran autonomía fuera de oficina"],
+  },
+  {
+    re: /^l\d/i,
+    series: "L",
+    hook: "Productividad Smart",
+    focus: "Equilibrio perfecto entre potencia y versatilidad",
+    idealClient: "Profesionales, oficinas, trabajo híbrido",
+    highlights: ["Gran capacidad de ampliación (RAM/SSD)", "Fluidez constante", "Resistente al uso diario"],
+  },
+  {
+    re: /^e\d/i,
+    series: "E",
+    hook: "Esencial Business",
+    focus: "Rendimiento confiable para el día a día",
+    idealClient: "Estudiantes, emprendedores, home office",
+    highlights: ["Teclado legendario ThinkPad", "Rápida para multitarea", "Diseño moderno y ágil"],
+  },
+];
+
+/** La serie de un ThinkPad por su modelo ("P15s Gen 2" → P, "X1 Yoga" → X1). */
+export function thinkPadSeries(brand: string, model: string): ThinkPadSeries | null {
+  if (!/think\s*pad/i.test(brand) && !/think\s*pad/i.test(model)) return null;
+  const m = model.replace(/^\s*think\s*pad\s*/i, "").trim();
+  const hit = THINKPAD_SERIES.find((x) => x.re.test(m));
+  if (!hit) return null;
+  const { re: _re, ...series } = hit;
+  return series;
+}
+
 export function specsFromStore(src: FlyerSource): Partial<FlyerSpecs> {
   const text = `${src.name}\n${src.descriptionText}`;
   const { brand, model } = findModel(text, src.brand);
@@ -246,10 +322,14 @@ export function specsFromStore(src: FlyerSource): Partial<FlyerSpecs> {
   const storage = src.storage ?? "";
   const gpu = src.gpu ?? gpuFromText(src.descriptionText);
   const gpuVram = gpu?.match(/(\d{1,2})\s?GB/i)?.[1];
+  const series = thinkPadSeries(brand, model);
   return {
     brand,
     model,
-    tagline: isProGpu(gpu)
+    hook: series?.hook,
+    tagline: series
+      ? series.focus
+      : isProGpu(gpu)
       ? "Workstation para diseño, AutoCAD y render"
       : gpu
         ? "Con gráfica dedicada para diseño y edición"

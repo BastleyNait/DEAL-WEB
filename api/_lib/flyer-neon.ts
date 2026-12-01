@@ -314,6 +314,21 @@ function gpuCard(row: Row, z: ReturnType<typeof sizing>, vram: string | null) {
       : null,
   );
 }
+/**
+ * Gancho de la cabecera: "Workstation Pro" → "Workstation" en blanco y "Pro"
+ * en verde. Sin gancho, el de siempre: "Rendimiento de Alta Gama".
+ */
+function hookLine(hook?: string): FlyerNode {
+  const words = (hook ?? "").trim().split(/\s+/).filter(Boolean);
+  const [lead, last] = words.length >= 2 ? [words.slice(0, -1).join(" "), words[words.length - 1]!] : words.length === 1 ? ["", words[0]!] : ["Rendimiento de", "Alta Gama"];
+  const size = (lead.length + last.length) > 22 ? 0.85 : 1;
+  return div(
+    { alignItems: "baseline", gap: 10 },
+    lead ? div({ fontSize: Math.round(40 * size), fontStyle: "italic", fontWeight: 600, color: N.text }, lead) : null,
+    div({ fontSize: Math.round(44 * size), fontStyle: "italic", fontWeight: 700, color: N.mint }, last),
+  );
+}
+
 const LAPTOP_BOX = { left: 24, top: 360, width: 610, height: NEON_FLOOR_Y - 360 };
 
 export function neonTemplate(
@@ -405,11 +420,7 @@ export function neonTemplate(
             div({ fontSize: 24, fontStyle: "italic", fontWeight: 600, color: N.soft }, "Precio"),
             div({ fontSize: 46, fontStyle: "italic", fontWeight: 700, color: N.text, lineHeight: 1 }, specs.price),
           )
-        : div(
-            { alignItems: "baseline", gap: 10 },
-            div({ fontSize: 40, fontStyle: "italic", fontWeight: 600, color: N.text }, "Rendimiento de"),
-            div({ fontSize: 44, fontStyle: "italic", fontWeight: 700, color: N.mint }, "Alta Gama"),
-          ),
+        : hookLine(specs.hook),
     ),
 
     // Título centrado: marca en blanco, modelo en verde.

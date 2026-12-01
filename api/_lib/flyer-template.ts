@@ -16,6 +16,8 @@ export interface FlyerSpecs {
   brand: string;
   /** "E14 Gen 2" */
   model: string;
+  /** Gancho arriba a la derecha ("Workstation Pro"); la última palabra va en verde. */
+  hook?: string;
   /** Una línea corta: "Para trabajo, universidad y programación". */
   tagline?: string;
   /** "Intel Core i7" */
@@ -364,7 +366,7 @@ export function flyerTemplate(
             div({ fontSize: 22, fontWeight: 600 }, "Precio"),
             div({ fontSize: 40, fontWeight: 700, lineHeight: 1 }, specs.price),
           )
-        : pill("Reacondicionada · Probada", "check"),
+        : pill(specs.hook ?? "Reacondicionada · Probada", "check"),
     ),
 
     // Título.

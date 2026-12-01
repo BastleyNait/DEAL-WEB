@@ -16,6 +16,7 @@ const CUTOUT_PREFIX = "https://cuicltcfcgojxsugzatf.supabase.co/storage/v1/objec
 const TEXT_FIELDS = [
   "brand",
   "model",
+  "hook",
   "tagline",
   "cpu",
   "cpuDetail",
@@ -36,7 +37,7 @@ function clean(raw: unknown): FlyerSpecs | null {
   const out: Record<string, unknown> = {};
   for (const key of TEXT_FIELDS) {
     const v = input[key];
-    if (typeof v === "string" && v.trim()) out[key] = v.trim().slice(0, key === "tagline" ? 70 : 40);
+    if (typeof v === "string" && v.trim()) out[key] = v.trim().slice(0, key === "tagline" ? 70 : key === "hook" ? 28 : 40);
   }
   const battery = Number(input.battery);
   if (input.battery != null && input.battery !== "" && Number.isFinite(battery) && battery > 0 && battery <= 100) {
