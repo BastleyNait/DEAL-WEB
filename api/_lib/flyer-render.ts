@@ -1,7 +1,7 @@
 import { ImageResponse } from "@vercel/og";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
-import { flyerTemplate, SIZE, type FlyerImage, type FlyerSpecs } from "./flyer-template.ts";
+import { flyerTemplate, SIZE, type FlyerImage, type FlyerSpecs, type GpuLogos } from "./flyer-template.ts";
 import { neonBackgroundSvg, neonTemplate } from "./flyer-neon.ts";
 
 const asset = (name: string) => readFile(new URL(`../_assets/${name}`, import.meta.url));
@@ -9,7 +9,7 @@ const asset = (name: string) => readFile(new URL(`../_assets/${name}`, import.me
 type Weight = 400 | 500 | 600 | 700;
 type Font = { name: string; data: ArrayBuffer; weight: Weight; style: "normal" | "italic" };
 
-let cached: Promise<{ fonts: Font[]; logo: FlyerImage; mark: FlyerImage; backdrop: FlyerImage; thinkpad: FlyerImage }> | null = null;
+let cached: Promise<{ fonts: Font[]; logo: FlyerImage; mark: FlyerImage; backdrop: FlyerImage; thinkpad: FlyerImage; gpuLogos: GpuLogos }> | null = null;
 
 function loadAssets() {
   cached ??= (async () => {
@@ -38,6 +38,7 @@ function loadAssets() {
       logo: await image("logo-revolt.png"),
       mark: await image("logo-mark.png"),
       thinkpad: await image("logo-thinkpad.png"),
+      gpuLogos: { nvidia: await image("gpu-nvidia.png"), quadro: await image("gpu-nvidia-quadro.png") },
       backdrop: { src: toDataUrl(backdrop, "image/jpeg"), width: SIZE, height: SIZE },
     };
   })();
@@ -97,9 +98,9 @@ async function prepareCutout(png: Uint8Array, adjust: FlyerSpecs["adjust"]): Pro
 /** El flyer en PNG: plantilla + specs + la laptop ya recortada (PNG con transparencia). */
 export async function renderFlyer(specs: FlyerSpecs, cutoutPng: Uint8Array): Promise<ImageResponse> {
   pngSize(cutoutPng);
-  const [{ fonts, logo, mark, backdrop, thinkpad }, laptop] = await Promise.all([loadAssets(), prepareCutout(cutoutPng, specs.adjust)]);
-  const tree = specs.template === "clasica" ? flyerTemplate(specs, laptop, logo, thinkpad)
-      : neonTemplate(specs, laptop, logo, mark, backdrop, thinkpad);
+  const [{ fonts, logo, mark, backdrop, thinkpad, gpuLogos }, laptop] = await Promise.all([loadAssets(), prepareCutout(cutoutPng, specs.adjust)]);
+  const tree = specs.template === "clasica" ? flyerTemplate(specs, laptop, logo, thinkpad, gpuLogos)
+      : neonTemplate(specs, laptop, logo, mark, backdrop, thinkpad, gpuLogos);
   // deno-lint-ignore no-explicit-any
   return new ImageResponse(tree as any, { width: SIZE, height: SIZE, fonts });
 }

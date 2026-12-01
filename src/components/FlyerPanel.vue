@@ -88,7 +88,8 @@ async function startNew() {
   selectedId.value = null;
   source.value = null;
   photoUrl.value = null;
-  draft.value = {};
+  // Por defecto el equipo viene con cargador (se puede desmarcar).
+  draft.value = { charger: true };
   message.value = null;
   errorMessage.value = null;
   await loadCatalog();

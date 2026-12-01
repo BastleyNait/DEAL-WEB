@@ -263,6 +263,8 @@ export function specsFromStore(src: FlyerSource): Partial<FlyerSpecs> {
     gpu: gpu ? gpu.replace(/\s*\d{1,2}\s?GB\b/i, "").trim() : undefined,
     gpuDetail: gpuVram ? `${gpuVram}GB de video` : undefined,
     battery: src.batteryHealth ?? undefined,
+    // Las laptops de la tienda se venden con su cargador: viene marcado.
+    charger: true,
   };
 }
 

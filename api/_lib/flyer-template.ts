@@ -3,7 +3,8 @@
  * Marketplace en la grilla). Es un árbol para Satori: sin JSX, con h().
  *
  * Corrige lo que traía la maqueta hecha con IA:
- * - Nada de logos de marcas ajenas (Intel, Windows): íconos de línea propios.
+ * - Íconos de línea propios en vez de logos ajenos (Intel, Windows). Excepción
+ *   pedida por la tienda: el logo de NVIDIA/Quadro en la gráfica dedicada.
  * - Una sola familia tipográfica, la de la tienda (Archivo Narrow).
  * - Solo se afirma lo que se sabe del equipo: batería, cargador y Office
  *   salen únicamente si se marcan; si un dato falta, su fila no aparece.
@@ -49,6 +50,26 @@ export interface FlyerImage {
   src: string;
   width: number;
   height: number;
+}
+
+/** Logos de gráficas dedicadas (por ahora NVIDIA; las AMD siguen con el ícono). */
+export interface GpuLogos {
+  nvidia: FlyerImage;
+  quadro: FlyerImage;
+}
+
+/** El logo que va con la gráfica: Quadro si lo dice, NVIDIA si es de NVIDIA. */
+export function gpuLogo(gpu: string | undefined, logos?: GpuLogos): FlyerImage | undefined {
+  if (!gpu || !logos || /radeon|\bamd\b|intel|\barc\b/i.test(gpu)) return undefined;
+  if (/quadro/i.test(gpu)) return logos.quadro;
+  if (/nvidia|geforce|\brtx\b|\bgtx\b|\bmx\s?\d{3}\b|\b[tpa]\d{3,4}\b/i.test(gpu)) return logos.nvidia;
+  return undefined;
+}
+
+/** Una imagen escalada para que entre en maxW × maxH sin deformarse. */
+export function fitImg(img: FlyerImage, maxW: number, maxH: number): FlyerNode {
+  const k = Math.min(maxW / img.width, maxH / img.height);
+  return h("img", { src: img.src, width: Math.round(img.width * k), height: Math.round(img.height * k) });
 }
 
 type Child = FlyerNode | string | number | null | undefined | false;
@@ -135,6 +156,8 @@ interface Row {
   label: string;
   value: string;
   detail?: string;
+  /** Logo en vez del ícono (la marca de la gráfica). */
+  logo?: FlyerImage;
 }
 
 /** Tamaño del valor según su largo: "NVIDIA Quadro RTX 4000" no puede salirse de la tarjeta. */
@@ -168,9 +191,9 @@ function specRow(row: Row, dense: boolean) {
         alignItems: "center",
         justifyContent: "center",
         borderRadius: dense ? 14 : 17,
-        backgroundColor: "rgba(18,180,128,0.14)",
+        backgroundColor: row.logo ? "transparent" : "rgba(18,180,128,0.14)",
       },
-      icon(row.icon, dense ? 29 : 34),
+      row.logo ? fitImg(row.logo, box, box) : icon(row.icon, dense ? 29 : 34),
     ),
     div(
       { flexDirection: "column", flexGrow: 1, minWidth: 0 },
@@ -253,13 +276,21 @@ export function thinkPadImg(logo: FlyerImage, fontSize: number, extra: Record<st
   return h("img", { src: logo.src, height, width: Math.round((logo.width / logo.height) * height), style: extra });
 }
 
-export function flyerTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: FlyerImage, thinkpad?: FlyerImage): FlyerNode {
+export function flyerTemplate(
+  specs: FlyerSpecs,
+  laptop: FlyerImage,
+  logo: FlyerImage,
+  thinkpad?: FlyerImage,
+  gpuLogos?: GpuLogos,
+): FlyerNode {
   const rowData = [
     { icon: "cpu", label: "Procesador", value: specs.cpu, detail: specs.cpuDetail },
     { icon: "ram", label: "Memoria RAM", value: specs.ram, detail: specs.ramDetail },
     { icon: "storage", label: "Almacenamiento", value: specs.storage, detail: specs.storageDetail },
     specs.screen ? { icon: "screen", label: "Pantalla", value: specs.screen, detail: specs.screenDetail } : null,
-    specs.gpu ? { icon: "gpu", label: "Gráfica dedicada", value: specs.gpu, detail: specs.gpuDetail } : null,
+    specs.gpu
+      ? { icon: "gpu", label: "Gráfica dedicada", value: specs.gpu, detail: specs.gpuDetail, logo: gpuLogo(specs.gpu, gpuLogos) }
+      : null,
     specs.battery != null
       ? { icon: "battery", label: "Batería", value: `${Math.round(specs.battery)}%`, detail: "de su capacidad original" }
       : null,

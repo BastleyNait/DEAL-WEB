@@ -5,7 +5,19 @@
  * acción — pero sin sus errores: nada de logos de Intel o Windows, nada que no
  * sea cierto de la unidad (batería, cargador y Office solo si se marcan).
  */
-import { div, h, SIZE, splitThinkPad, thinkPadImg, type FlyerImage, type FlyerNode, type FlyerSpecs } from "./flyer-template.ts";
+import {
+  div,
+  fitImg,
+  gpuLogo,
+  h,
+  SIZE,
+  splitThinkPad,
+  thinkPadImg,
+  type FlyerImage,
+  type FlyerNode,
+  type FlyerSpecs,
+  type GpuLogos,
+} from "./flyer-template.ts";
 
 const N = {
   mint: "#3EF0B0",
@@ -161,6 +173,8 @@ interface Row {
   value: string;
   detail?: string;
   accent?: boolean;
+  /** Logo en vez del ícono (la marca de la gráfica). */
+  logo?: FlyerImage;
 }
 
 /** Tres tamaños según cuántas filas hay: hasta 4, 5 o 6. */
@@ -182,7 +196,10 @@ function card(row: Row, z: ReturnType<typeof sizing>) {
       backgroundImage: "linear-gradient(135deg, rgba(10,52,40,0.88), rgba(2,16,12,0.9))",
       boxShadow: "0 0 18px rgba(18,180,128,0.45), 0 0 2px rgba(62,240,176,0.9)",
     },
-    div({ width: z.iconCell, flexShrink: 0, justifyContent: "center", alignItems: "center" }, glowIcon(row.icon, z.icon)),
+    div(
+      { width: z.iconCell, flexShrink: 0, justifyContent: "center", alignItems: "center" },
+      row.logo ? fitImg(row.logo, z.iconCell - 14, Math.round(z.icon * 1.4)) : glowIcon(row.icon, z.icon),
+    ),
     div({ width: 1.5, alignSelf: "stretch", margin: "4px 16px 4px 0", backgroundColor: "rgba(62,240,176,0.35)" }),
     div(
       { flexDirection: "column", flexGrow: 1, minWidth: 0 },
@@ -265,13 +282,16 @@ export function neonTemplate(
   mark: FlyerImage,
   backdrop: FlyerImage,
   thinkpad?: FlyerImage,
+  gpuLogos?: GpuLogos,
 ): FlyerNode {
   const rows: Row[] = [
     { icon: "cpu", label: "Procesador", value: specs.cpu, detail: specs.cpuDetail },
     { icon: "ram", label: "Memoria RAM", value: specs.ram, detail: specs.ramDetail, accent: true },
     { icon: "storage", label: "Almacenamiento", value: specs.storage, detail: specs.storageDetail, accent: true },
     ...(specs.screen ? [{ icon: "screen", label: "Pantalla", value: specs.screen, detail: specs.screenDetail }] : []),
-    ...(specs.gpu ? [{ icon: "gpu", label: "Gráfica dedicada", value: specs.gpu, detail: specs.gpuDetail }] : []),
+    ...(specs.gpu
+      ? [{ icon: "gpu", label: "Gráfica dedicada", value: specs.gpu, detail: specs.gpuDetail, logo: gpuLogo(specs.gpu, gpuLogos) }]
+      : []),
     ...(specs.battery != null
       ? [{ icon: "battery", label: "Batería", value: `${Math.round(specs.battery)}%`, detail: "de su capacidad original", accent: true }]
       : []),
