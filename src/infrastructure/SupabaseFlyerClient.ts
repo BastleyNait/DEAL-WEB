@@ -7,6 +7,7 @@ interface FlyerRow {
   specs: Partial<FlyerSpecs>;
   status: Flyer["status"];
   cutout_url: string | null;
+  cutout_plain_url: string | null;
   cutout_note: string | null;
   error: string | null;
   created_at: string;
@@ -38,6 +39,7 @@ export class SupabaseFlyerClient implements FlyerClient {
       specs: r.specs ?? {},
       status: r.status,
       cutoutUrl: r.cutout_url,
+      cutoutPlainUrl: r.cutout_plain_url ?? null,
       cutoutNote: r.cutout_note,
       error: r.error,
       createdAt: r.created_at,

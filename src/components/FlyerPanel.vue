@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PublishClient, StoreLaptop } from "../domain/publish-types";
 import {
   coverIsStale,
+  cutoutFor,
   fileNameFor,
   type FlyerAdjust,
   type FlyerTemplate,
@@ -208,6 +209,11 @@ function setFlag(key: "charger" | "office", value: boolean) {
   draft.value[key] = value;
   dirty.value = true;
 }
+/** Marcada por defecto; al desmarcarla va el recorte tal cual. */
+function setRevoltScreen(on: boolean) {
+  draft.value.plainScreen = on ? undefined : true;
+  dirty.value = true;
+}
 const TEMPLATES: { id: FlyerTemplate; label: string }[] = [
   { id: "neon", label: "Neón" },
   { id: "clasica", label: "Clásica" },
@@ -330,7 +336,7 @@ watch(
   [draft, () => selected.value?.cutoutUrl, mode],
   () => {
     clearTimeout(previewTimer);
-    const cutout = mode.value === "edit" ? selected.value?.cutoutUrl : null;
+    const cutout = mode.value === "edit" && selected.value ? cutoutFor(selected.value, draft.value) : null;
     if (!cutout || missing.value.length) {
       previewUrl.value = null;
       return;
@@ -699,6 +705,16 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
                   @change="setFlag('office', ($event.target as HTMLInputElement).checked)"
                 />
                 Office instalado
+              </label>
+              <label v-if="mode === 'edit' && selected?.status === 'ready'" class="check">
+                <input
+                  type="checkbox"
+                  :checked="!draft.plainScreen"
+                  :disabled="!selected?.cutoutPlainUrl"
+                  @change="setRevoltScreen(($event.target as HTMLInputElement).checked)"
+                />
+                Fondo REVOLT en la pantalla
+                <small v-if="!selected?.cutoutPlainUrl" class="hint">(no se encontró la pantalla en esta foto)</small>
               </label>
             </fieldset>
             <div v-if="mode === 'new'" class="actions">

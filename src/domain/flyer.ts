@@ -29,6 +29,8 @@ export interface FlyerSpecs {
   template?: FlyerTemplate;
   /** Ajustes de la foto de la laptop, de -100 a 100. */
   adjust?: FlyerAdjust;
+  /** true: la pantalla queda como en la foto, sin el fondo de REVOLT. */
+  plainScreen?: boolean;
 }
 
 export type FlyerTemplate = "neon" | "clasica";
@@ -47,7 +49,10 @@ export interface Flyer {
   sourceUrl: string;
   specs: Partial<FlyerSpecs>;
   status: FlyerStatus;
+  /** El recorte con el fondo de REVOLT puesto en la pantalla (si se encontró la pantalla). */
   cutoutUrl: string | null;
+  /** El recorte tal cual; null si no se encontró la pantalla (cutoutUrl es el único). */
+  cutoutPlainUrl: string | null;
   cutoutNote: string | null;
   error: string | null;
   createdAt: string;
@@ -129,6 +134,11 @@ export function flyerImageUrl(specs: Partial<FlyerSpecs>, cutoutUrl: string): st
     .replace(/\//g, "_")
     .replace(/=+$/, "");
   return `${FLYER_API}?d=${b64}`;
+}
+
+/** El recorte que va en el flyer según la casilla "Fondo REVOLT en la pantalla". */
+export function cutoutFor(f: Flyer, specs: Partial<FlyerSpecs>): string | null {
+  return specs.plainScreen && f.cutoutPlainUrl ? f.cutoutPlainUrl : f.cutoutUrl;
 }
 
 /** true si la portada se armó con otras specs (o ajustes) que las de ahora. */
