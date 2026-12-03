@@ -126,7 +126,7 @@ function remove() {
     <p v-if="loading" class="hint">Cargando el aviso…</p>
     <template v-else-if="job">
       <p v-if="job.error && job.status === 'failed'" class="notice error">
-        <strong>Último error:</strong> {{ job.error.split("Captura:")[0] }}
+        <strong>Último error:</strong> {{ job.error.split("Captura:")[0]!.split(/\r?\n/)[0]!.slice(0, 300) }}
       </p>
       <p v-if="job.custom" class="hint">
         Editado a mano: se publica así, sin releer la tienda.
