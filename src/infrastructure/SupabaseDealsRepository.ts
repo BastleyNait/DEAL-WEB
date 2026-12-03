@@ -1,5 +1,5 @@
 import type { Deal, DealDetail, DealsRepository, ListingAspect } from "../domain/types";
-import { workstationScore } from "../domain/workstationScore";
+import { isWorkstationPick, workstationScore } from "../domain/workstationScore";
 
 // Tope de filas por respuesta de la API REST de Supabase (max_rows).
 const PAGE_SIZE = 1000;
@@ -46,6 +46,7 @@ interface DealRow {
 }
 
 function toDeal(row: DealRow): Deal {
+  const isWorkstation = (row.gpu_special ?? false) || isWorkstationPick(row.title, row.gpu, row.price, row.cpu_match);
   return {
     itemId: row.item_id,
     title: row.title,
@@ -54,7 +55,7 @@ function toDeal(row: DealRow): Deal {
     condition: row.condition,
     cpuMatch: row.cpu_match,
     // Un solo lugar donde se cambia el puntaje: fila, tarjeta, detalle, orden y color lo leen de acá.
-    score: row.gpu_special ? workstationScore(row.price, row.gpu, row.score, row.is_auction) : row.score,
+    score: isWorkstation ? workstationScore(row.price, row.gpu, row.score, row.is_auction) : row.score,
     baseScore: row.score,
     isGreatDeal: row.is_great_deal,
     isPriority: row.is_priority,
@@ -78,6 +79,7 @@ function toDeal(row: DealRow): Deal {
     gpu: row.gpu ?? null,
     isGpuDesign: row.gpu_design ?? false,
     isGpuSpecial: row.gpu_special ?? false,
+    isWorkstation,
     cosmeticNote: row.cosmetic_note ?? null,
   };
 }

@@ -70,6 +70,12 @@ export interface Deal {
   isGpuDesign: boolean;
   /** ESPECIAL GPU: gráfica de diseño (P620 o mejor) que entra hasta $500. */
   isGpuSpecial: boolean;
+  /**
+   * Va al apartado Estaciones y se puntúa como estación: las ESPECIAL GPU más
+   * lo que avisa el bot de estaciones (ThinkPad P / ZBook / Precision con
+   * gráfica dedicada). Ver isWorkstationPick.
+   */
+  isWorkstation: boolean;
 }
 
 /** 2 en 1 que sí encabeza: los de prioridad baja no cuentan. */

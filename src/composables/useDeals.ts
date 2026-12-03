@@ -25,7 +25,7 @@ export function useDeals(
   // Las ESPECIAL GPU (estaciones de trabajo, hasta $500) viven en su propio
   // apartado: no se mezclan con la mesa de compra de siempre.
   const section = ref<DealSection>("deals");
-  const inSection = (d: Deal) => (section.value === "workstations" ? d.isGpuSpecial : !d.isGpuSpecial);
+  const inSection = (d: Deal) => (section.value === "workstations" ? d.isWorkstation : !d.isWorkstation);
   // Arranca en compra directa: las subastas quedan en segundo plano porque su
   // precio final es desconocido.
   const format = ref<DealFormat>("buyNow");
@@ -102,8 +102,8 @@ export function useDeals(
     const isOpen = (d: Deal) => dealFormat(d) === "buyNow" || !d.endDate || new Date(d.endDate).getTime() > Date.now();
     const live = deals.value.filter((d) => isOpen(d) && !isDismissed(d.itemId));
     const sections = {
-      deals: live.filter((d) => !d.isGpuSpecial).length,
-      workstations: live.filter((d) => d.isGpuSpecial).length,
+      deals: live.filter((d) => !d.isWorkstation).length,
+      workstations: live.filter((d) => d.isWorkstation).length,
     };
     const sectionDeals = deals.value.filter(inSection);
     const buyNow = sectionDeals.filter((d) => dealFormat(d) === "buyNow");
