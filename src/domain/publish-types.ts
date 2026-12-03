@@ -50,6 +50,39 @@ export interface PublishClient {
   storeCatalog(): Promise<StoreLaptop[]>;
   /** Encola para Facebook una laptop de la tienda, haya pasado o no por la Mesa de compra. */
   queueStoreProduct(productId: string): Promise<void>;
+  /** Un aviso de la cola de Facebook, completo, para editarlo. */
+  getFacebookJob(itemId: string): Promise<FacebookJob>;
+  /** Guarda lo editado; queda marcado como propio y la tienda ya no lo pisa. */
+  saveFacebookJob(itemId: string, changes: FacebookJobChanges): Promise<void>;
+  /** Deshace lo editado: vuelve a tomar título, texto, precio y fotos de la tienda. */
+  resetFacebookJob(itemId: string): Promise<void>;
+  /** Saca de la cola sin borrar (queda "sin publicar en Facebook"). */
+  unqueueFacebookJob(itemId: string): Promise<void>;
+  /** Borra el registro de la publicación (la laptop de la tienda no se toca). */
+  deleteFacebookJob(itemId: string): Promise<void>;
+}
+
+/** Un aviso de Facebook tal como se va a publicar. */
+export interface FacebookJob {
+  itemId: string;
+  title: string;
+  description: string;
+  pricePen: number | null;
+  imageUrls: string[];
+  status: FacebookStatus;
+  error: string | null;
+  postedLocations: string[];
+  /** Editado a mano: se publica tal cual, sin releer la tienda. */
+  custom: boolean;
+  storeSlug: string | null;
+}
+
+export interface FacebookJobChanges {
+  title?: string;
+  description?: string;
+  pricePen?: number;
+  imageUrls?: string[];
+  status?: FacebookStatus;
 }
 
 /** Una laptop tal como está ahora en la tienda REVOLT. */
@@ -100,6 +133,9 @@ export interface PublicationStatus {
   storeSlug: string | null;
   storePublishedAt: string | null;
   facebookStatus: FacebookStatus;
+  facebookError: string | null;
+  /** Editado a mano en la cola. */
+  facebookCustom: boolean;
 }
 
 /** Puerto: qué ya se publicó, para no repetir y para la insignia en las tarjetas. */

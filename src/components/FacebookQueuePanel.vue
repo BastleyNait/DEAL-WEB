@@ -7,6 +7,7 @@ import type {
   PublisherStatus,
   StoreLaptop,
 } from "../domain/publish-types";
+import FacebookJobEditor from "./FacebookJobEditor.vue";
 
 const props = defineProps<{
   client: PublishClient;
@@ -215,6 +216,17 @@ const queueOne = (laptop: StoreLaptop) =>
   });
 const queueOrphan = (itemId: string) => run(() => queueIds([itemId], "publicación"));
 
+// Editor del aviso (uno abierto a la vez).
+const editing = ref<string | null>(null);
+const toggleEdit = (itemId: string) => (editing.value = editing.value === itemId ? null : itemId);
+function onEdited(msg: string) {
+  message.value = msg;
+  errorMessage.value = null;
+  emit("changed");
+}
+const pubOf = (l: StoreLaptop) => publicationBySlug.value.get(l.slug);
+const shortError = (e: string | null) => (e ? e.split("Captura:")[0]!.split(/\r?\n/)[0]!.slice(0, 160) : "");
+
 // Solo las activas: un borrador todavía no está en la tienda, se encola a mano.
 const pendingLaptops = computed(() =>
   laptops.value.filter((l) => l.isActive && ["none", "skipped"].includes(statusOf(l))),
@@ -328,7 +340,8 @@ const queueAllPending = () =>
         <section v-if="laptops.length" class="group">
           <h3 class="label">Laptops en revolt-laptops.com · {{ laptops.length }}</h3>
           <ul>
-            <li v-for="l in laptops" :key="l.productId" class="laptop" :class="{ draft: !l.isActive }">
+            <template v-for="l in laptops" :key="l.productId">
+            <li class="laptop" :class="{ draft: !l.isActive }">
               <a :href="storeUrl(l)" target="_blank" rel="noopener" class="thumb" title="Abrir en la tienda">
                 <img v-if="l.image" :src="l.image" :alt="l.name" loading="lazy" decoding="async" />
                 <span v-else class="no-photo">sin foto</span>
@@ -344,17 +357,36 @@ const queueAllPending = () =>
                   <span class="photos">{{ l.photos }} fotos</span>
                 </p>
               </div>
-              <button v-if="canQueue(l)" type="button" class="mini" :disabled="busy" @click="queueOne(l)">
-                {{ statusOf(l) === "failed" ? "Reintentar" : "Encolar" }}
-              </button>
+              <div class="row-actions">
+                <button v-if="canQueue(l)" type="button" class="mini" :disabled="busy" @click="queueOne(l)">
+                  {{ statusOf(l) === "failed" ? "Reintentar" : "Encolar" }}
+                </button>
+                <button
+                  v-if="pubOf(l)"
+                  type="button"
+                  class="mini"
+                  :class="{ active: editing === pubOf(l)!.itemId }"
+                  @click="toggleEdit(pubOf(l)!.itemId)"
+                >
+                  {{ editing === pubOf(l)!.itemId ? "Cerrar" : "Editar" }}
+                </button>
+              </div>
             </li>
+            <li v-if="pubOf(l) && statusOf(l) === 'failed' && pubOf(l)!.facebookError && editing !== pubOf(l)!.itemId" class="err-line">
+              {{ shortError(pubOf(l)!.facebookError) }}
+            </li>
+            <li v-if="pubOf(l) && editing === pubOf(l)!.itemId" class="edit-row">
+              <FacebookJobEditor :client="client" :item-id="pubOf(l)!.itemId" @close="editing = null" @changed="onEdited" />
+            </li>
+            </template>
           </ul>
         </section>
 
         <section v-if="orphans.length" class="group">
           <h3 class="label">Otras publicaciones (ya no están en la tienda) · {{ orphans.length }}</h3>
           <ul>
-            <li v-for="p in orphans" :key="p.itemId" class="item">
+            <template v-for="p in orphans" :key="p.itemId">
+            <li class="item">
               <span class="item-title">
                 {{ p.title ?? p.itemId }}
                 <span class="chip fb" :class="p.facebookStatus">{{ STATUS_BADGE[p.facebookStatus] }}</span>
@@ -368,7 +400,14 @@ const queueAllPending = () =>
               >
                 {{ p.facebookStatus === "failed" ? "Reintentar" : "Encolar" }}
               </button>
+              <button type="button" class="mini" @click="toggleEdit(p.itemId)">
+                {{ editing === p.itemId ? "Cerrar" : "Editar" }}
+              </button>
             </li>
+            <li v-if="editing === p.itemId" class="edit-row">
+              <FacebookJobEditor :client="client" :item-id="p.itemId" @close="editing = null" @changed="onEdited" />
+            </li>
+            </template>
           </ul>
         </section>
       </div>
@@ -631,8 +670,29 @@ code {
   gap: 12px;
   padding: 10px 12px;
 }
-.laptop + .laptop {
+.laptop + .laptop,
+.edit-row + .laptop,
+.err-line + .laptop {
   border-top: 1px solid var(--rule);
+}
+.row-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.err-line {
+  padding: 0 12px 10px 108px;
+  font-size: 12px;
+  color: var(--urgent);
+  overflow-wrap: anywhere;
+}
+.edit-row {
+  list-style: none;
+}
+.mini.active {
+  border-color: var(--link);
+  color: var(--link);
 }
 .laptop.draft {
   background: var(--surface-sunk);

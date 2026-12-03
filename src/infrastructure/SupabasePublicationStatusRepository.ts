@@ -6,6 +6,8 @@ interface PublicationRow {
   store_slug: string | null;
   store_published_at: string | null;
   facebook_status: PublicationStatus["facebookStatus"];
+  facebook_error?: string | null;
+  facebook_custom?: boolean;
 }
 
 /** Lee `publications_public` (solo lectura, sin costos ni fotos) por REST directo, igual que SupabaseDealsRepository. */
@@ -28,6 +30,8 @@ export class SupabasePublicationStatusRepository implements PublicationStatusRep
       storeSlug: row.store_slug,
       storePublishedAt: row.store_published_at,
       facebookStatus: row.facebook_status,
+      facebookError: row.facebook_error ?? null,
+      facebookCustom: row.facebook_custom ?? false,
     }));
   }
 }

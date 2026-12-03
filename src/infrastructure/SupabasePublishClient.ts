@@ -1,4 +1,12 @@
-import type { PublishClient, PublishResult, ResolvedListing, StoreLaptop } from "../domain/publish-types";
+import type {
+  FacebookJob,
+  FacebookJobChanges,
+  FacebookStatus,
+  PublishClient,
+  PublishResult,
+  ResolvedListing,
+  StoreLaptop,
+} from "../domain/publish-types";
 
 /**
  * Llama a la Edge Function publish-deal (no a una vista REST: publicar tiene
@@ -63,6 +71,39 @@ export class SupabasePublishClient implements PublishClient {
 
   async queueStoreProduct(productId: string): Promise<void> {
     await this.call({ action: "facebook-queue-store", productId });
+  }
+
+  async getFacebookJob(itemId: string): Promise<FacebookJob> {
+    const json = await this.call({ action: "facebook-job-get", itemId });
+    const r = json.data as Record<string, unknown>;
+    return {
+      itemId: String(r.item_id),
+      title: String(r.title ?? ""),
+      description: String(r.description ?? ""),
+      pricePen: r.price_pen == null ? null : Number(r.price_pen),
+      imageUrls: (r.image_urls as string[] | null) ?? [],
+      status: r.facebook_status as FacebookStatus,
+      error: (r.facebook_error as string | null) ?? null,
+      postedLocations: (r.facebook_posted_locations as string[] | null) ?? [],
+      custom: r.facebook_custom === true,
+      storeSlug: (r.store_slug as string | null) ?? null,
+    };
+  }
+
+  async saveFacebookJob(itemId: string, changes: FacebookJobChanges): Promise<void> {
+    await this.call({ action: "facebook-job-save", itemId, ...changes });
+  }
+
+  async resetFacebookJob(itemId: string): Promise<void> {
+    await this.call({ action: "facebook-job-reset", itemId });
+  }
+
+  async unqueueFacebookJob(itemId: string): Promise<void> {
+    await this.call({ action: "facebook-job-unqueue", itemId });
+  }
+
+  async deleteFacebookJob(itemId: string): Promise<void> {
+    await this.call({ action: "facebook-job-delete", itemId });
   }
 
   private async call(body: Record<string, unknown>): Promise<{ data: unknown }> {
