@@ -131,7 +131,7 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 4px 68px minmax(0, 1fr) 132px 52px 108px;
+  grid-template-columns: 4px 68px minmax(0, 1fr) 132px 52px 150px;
   align-items: center;
   gap: 16px;
   width: 100%;
