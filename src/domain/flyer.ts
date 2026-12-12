@@ -247,9 +247,20 @@ function gpuFromText(text: string): string | null {
   return m[2] ? `${name} ${m[2]}GB` : name;
 }
 
+/**
+ * RTX 3000/4000/5000/6000/8000 son Quadro: las GeForce terminan en 50-90. La
+ * tienda puede traerlas como "GeForce RTX 3000" o "RTX 3000" a secas. Las
+ * "Ada" son profesionales pero ya no llevan la marca Quadro.
+ */
+export function fixGpuName(gpu: string): string {
+  return gpu
+    .replace(/\b(?:nvidia\s+)?(?:geforce\s+)?rtx\s*(\d{3,4})\s+ada\b/i, "NVIDIA RTX $1 Ada")
+    .replace(/\b(?:nvidia\s+)?(?:(?:geforce|quadro)\s+)?rtx\s*([34568]000)\b(?!\s*ada)/i, "NVIDIA Quadro RTX $1");
+}
+
 /** Gráficas profesionales (Quadro, RTX A, T/P de NVIDIA, Radeon Pro): las de una workstation. */
 function isProGpu(gpu: string | null): boolean {
-  return !!gpu && /quadro|rtx\s*a\d|\b[tp]\d{3,4}\b|radeon\s+pro/i.test(gpu);
+  return !!gpu && /quadro|rtx\s*a\d|\bada\b|\b[tp]\d{3,4}\b|radeon\s+pro/i.test(gpu);
 }
 
 // ---- Series de ThinkPad: gancho y enfoque comercial -----------------------
@@ -333,7 +344,8 @@ export function specsFromStore(src: FlyerSource): Partial<FlyerSpecs> {
   const storage = src.storage ?? "";
   // La gráfica integrada (Intel UHD/Iris, Radeon Graphics) no va como "dedicada".
   const storeGpu = src.gpu && !/\b(uhd|iris|hd graphics|integrad)|^amd radeon graphics$|^radeon graphics$/i.test(src.gpu.trim()) ? src.gpu : null;
-  const gpu = storeGpu ?? gpuFromText(src.descriptionText);
+  const rawGpu = storeGpu ?? gpuFromText(src.descriptionText);
+  const gpu = rawGpu && fixGpuName(rawGpu);
   const gpuVram = gpu?.match(/(\d{1,2})\s?GB/i)?.[1];
   const series = thinkPadSeries(brand, model);
   return {

@@ -60,10 +60,10 @@ export interface GpuLogos {
   quadro: FlyerImage;
 }
 
-/** El logo que va con la gráfica: Quadro si lo dice, NVIDIA si es de NVIDIA. */
+/** El logo que va con la gráfica: Quadro si lo dice (o es una RTX 3000-8000, que son Quadro), NVIDIA si es de NVIDIA. */
 export function gpuLogo(gpu: string | undefined, logos?: GpuLogos): FlyerImage | undefined {
   if (!gpu || !logos || /radeon|\bamd\b|intel|\barc\b/i.test(gpu)) return undefined;
-  if (/quadro/i.test(gpu)) return logos.quadro;
+  if (/quadro|\brtx\s*[34568]000\b(?!\s*ada)/i.test(gpu)) return logos.quadro;
   if (/nvidia|geforce|\brtx\b|\bgtx\b|\bmx\s?\d{3}\b|\b[tpa]\d{3,4}\b/i.test(gpu)) return logos.nvidia;
   return undefined;
 }

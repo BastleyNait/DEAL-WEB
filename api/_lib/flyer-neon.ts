@@ -281,12 +281,38 @@ function vramOf(specs: FlyerSpecs): string | null {
   const m = `${specs.gpuDetail ?? ""} ${specs.gpu ?? ""}`.match(/(\d{1,2})\s?GB/i);
   return m ? `${m[1]}GB` : null;
 }
+/** Ancho de la columna de specs: las tarjetas no pueden pasarse de acá. */
+const SPECS_W = 412;
+
+/**
+ * El nombre de la gráfica en el ancho que le queda: en una línea si entra; si
+ * no, en dos parejas ("Quadro" / "RTX 3000"), achicando solo si hace falta.
+ * Satori no achica el texto solo: si no entra, empuja la VRAM fuera de la tarjeta.
+ */
+function fitName(name: string, width: number, size: number): { lines: string[]; size: number } {
+  const CHAR = 0.5; // ancho promedio por letra de Archivo Narrow 700, con margen
+  const words = name.trim().split(/\s+/);
+  let lines = [words.join(" ")];
+  if (lines[0]!.length * CHAR * size > width && words.length > 1) {
+    const longest = (l: string[]) => Math.max(...l.map((x) => x.length));
+    lines = words.slice(1)
+      .map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")])
+      .reduce((best, l) => (longest(l) < longest(best) ? l : best));
+  }
+  const max = Math.max(...lines.map((l) => l.length));
+  return { lines, size: Math.min(size, width / (max * CHAR)) };
+}
+
 function gpuCard(row: Row, z: ReturnType<typeof sizing>, vram: string | null) {
   const cell = z.iconCell + 22;
+  const vramSize = z.value * 1.55;
+  const vramW = vram ? Math.ceil(vram.length * vramSize * 0.56) + 26 : 0;
+  // Lo que queda para el nombre: sin bordes, logo, separador ni VRAM.
+  const nameW = SPECS_W - 6 - cell - 14 - vramW - 8;
   // Con logo NVIDIA, su verde; si no (AMD, Intel), el verde de la tienda.
   const c = row.logo ? { main: NV, rgb: "118,185,0", bg: "rgba(40,64,6,0.92), rgba(6,18,4,0.94)" }
     : { main: N.mint, rgb: "62,240,176", bg: "rgba(10,52,40,0.92), rgba(2,16,12,0.94)" };
-  const name = row.logo ? row.value.replace(/^NVIDIA\s+/i, "") : row.value;
+  const name = fitName(row.logo ? row.value.replace(/^NVIDIA\s+/i, "") : row.value, nameW, z.value * 0.85);
   return div(
     {
       alignItems: "center",
@@ -298,17 +324,17 @@ function gpuCard(row: Row, z: ReturnType<typeof sizing>, vram: string | null) {
     },
     div({ width: cell, flexShrink: 0, justifyContent: "center", alignItems: "center" },
       row.logo ? fitImg(row.logo, cell - 16, Math.round(z.icon * 1.75)) : glowIcon(row.icon, z.icon)),
-    div({ width: 1.5, alignSelf: "stretch", margin: "4px 14px 4px 0", backgroundColor: `rgba(${c.rgb},0.45)` }),
+    div({ width: 1.5, alignSelf: "stretch", margin: "4px 12px 4px 0", flexShrink: 0, backgroundColor: `rgba(${c.rgb},0.45)` }),
     div(
-      { flexDirection: "column", flexGrow: 1, minWidth: 0 },
-      div({ fontSize: z.label, fontWeight: 500, color: N.soft, lineHeight: 1.1 }, row.label),
-      div({ fontSize: name.length > 20 ? z.value * 0.6 : name.length > 16 ? z.value * 0.7 : z.value * 0.85, fontWeight: 700, color: N.text, lineHeight: 1.05 }, name),
+      { flexDirection: "column", width: nameW, flexShrink: 0 },
+      div({ fontSize: Math.min(z.label, nameW / (row.label.length * 0.41)), whiteSpace: "nowrap", fontWeight: 500, color: N.soft, lineHeight: 1.1 }, row.label),
+      ...name.lines.map((l) => div({ fontSize: name.size, fontWeight: 700, color: N.text, lineHeight: 1.05, whiteSpace: "nowrap" }, l)),
     ),
     vram
       ? div(
-          { flexDirection: "column", flexShrink: 0, alignItems: "center", justifyContent: "center", alignSelf: "stretch", padding: "0 16px", marginLeft: 8,
+          { flexDirection: "column", width: vramW, flexShrink: 0, alignItems: "center", justifyContent: "center", alignSelf: "stretch", marginLeft: "auto",
             borderLeft: `1.5px solid rgba(${c.rgb},0.45)` },
-          div({ fontSize: z.value * 1.55, fontWeight: 700, fontStyle: "italic", color: c.main, lineHeight: 0.95, letterSpacing: -1 }, vram),
+          div({ fontSize: vramSize, fontWeight: 700, fontStyle: "italic", color: c.main, lineHeight: 0.95, letterSpacing: -1 }, vram),
           div({ fontSize: z.label, fontWeight: 700, color: N.text, letterSpacing: 3, lineHeight: 1.1 }, "VRAM"),
         )
       : null,
@@ -447,7 +473,7 @@ export function neonTemplate(
         position: "absolute",
         right: 40,
         top: 318,
-        width: 412,
+        width: SPECS_W,
         height: 532,
         flexDirection: "column",
         justifyContent: "center",
