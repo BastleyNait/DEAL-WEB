@@ -5,6 +5,7 @@ import { dealLabels } from "../domain/dealLabels";
 import { computed } from "vue";
 import { brandInitials } from "../domain/listing-specs";
 import { useDealPresentation } from "../composables/useDealPresentation";
+import { formatPen } from "../domain/profit";
 
 const props = defineProps<{ deal: Deal; budget: number; now: number; seen: boolean; dismissed: boolean; published: boolean }>();
 const emit = defineEmits<{ open: [Deal]; toggleSeen: [string]; toggleDismissed: [string] }>();
@@ -70,6 +71,7 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
         <div class="price mono">
           <span class="currency">$</span>{{ Math.round(deal.price ?? 0) }}
         </div>
+        <span v-if="deal.profitPen != null" class="price-note profit" title="Ganancia aproximada en soles">gana {{ formatPen(deal.profitPen) }}</span>
         <span v-if="deal.isAuction" class="price-note">puja actual{{ bids ? ` · ${bids}` : "" }}</span>
         <span v-else-if="deal.hasBestOffer" class="price-note negotiable">acepta oferta</span>
         <span v-if="overBudget" class="price-note over">{{ deal.isAuction ? "ya pasó tu tope" : "sobre tope · negociar" }}</span>
@@ -326,6 +328,10 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
 .price-note {
   font-size: 10.5px;
   color: var(--ink-3);
+}
+.price-note.profit {
+  color: var(--ink);
+  font-weight: 600;
 }
 .price-note.negotiable {
   color: var(--link);

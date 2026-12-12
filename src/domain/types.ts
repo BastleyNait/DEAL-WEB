@@ -14,14 +14,12 @@ export interface Deal {
   currency: string;
   condition: string | null;
   cpuMatch: string | null;
-  /**
-   * Puntaje que se muestra y por el que se ordena. En una ESPECIAL GPU es el de
-   * estación de trabajo (relativo a la gráfica y al precio, ver
-   * workstationScore.ts); en el resto, el general.
-   */
+  /** 0-100 según la ganancia estimada. Es el mismo del cazador y de Telegram. */
   score: number | null;
-  /** Puntaje general del cazador (CPU, RAM, disco, estado), sin ajustar. */
-  baseScore: number | null;
+  /** Venta estimada en soles. null en lo evaluado antes de que existiera. */
+  salePen: number | null;
+  /** Ganancia estimada en soles con el precio de ahora. null en subastas. */
+  profitPen: number | null;
   isGreatDeal: boolean;
   isPriority: boolean;
   hasDescription: boolean;
@@ -71,7 +69,7 @@ export interface Deal {
   /** ESPECIAL GPU: gráfica de diseño (P620 o mejor) que entra hasta $500. */
   isGpuSpecial: boolean;
   /**
-   * Va al apartado Estaciones y se puntúa como estación: las ESPECIAL GPU más
+   * Va al apartado Estaciones: las ESPECIAL GPU más
    * lo que avisa el bot de estaciones (ThinkPad P / ZBook / Precision con
    * gráfica dedicada). Ver isWorkstationPick.
    */

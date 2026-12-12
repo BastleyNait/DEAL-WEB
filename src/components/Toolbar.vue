@@ -63,7 +63,7 @@ const VIEWS: { id: DealView; label: string }[] = [
   </div>
   <div class="toolbar">
     <p v-if="section === 'workstations'" class="section-note">
-      Gráfica de diseño hasta $500. El puntaje compara el precio con lo que vale esa gráfica: una T550 a $495 saca poco, una P15v a $190 saca mucho.
+      Gráfica de diseño hasta $500. El puntaje sale de la ganancia estimada: una T550 a $495 deja poco y saca poco, una P15v a $190 saca mucho.
     </p>
     <div v-else class="segmented" role="tablist">
       <button

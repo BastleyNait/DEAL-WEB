@@ -31,8 +31,8 @@ export function useDealPresentation(
 
   const scoreTone = computed(() => {
     const score = toValue(deal).score ?? 0;
-    if (score >= 65) return "high";
-    if (score >= 45) return "mid";
+    if (score >= 70) return "high";
+    if (score >= 50) return "mid";
     return "low";
   });
 

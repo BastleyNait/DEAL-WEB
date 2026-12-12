@@ -5,6 +5,7 @@ import { dealLabels } from "../domain/dealLabels";
 import { computed } from "vue";
 import { brandInitials } from "../domain/listing-specs";
 import { useDealPresentation } from "../composables/useDealPresentation";
+import { formatPen } from "../domain/profit";
 
 const props = defineProps<{ deal: Deal; budget: number; now: number; seen: boolean; dismissed: boolean; published: boolean }>();
 const emit = defineEmits<{ open: [Deal]; toggleSeen: [string]; toggleDismissed: [string] }>();
@@ -82,6 +83,7 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
           </div>
         </div>
 
+        <p v-if="deal.profitPen != null" class="profit">gana {{ formatPen(deal.profitPen) }} aprox.</p>
         <p class="checked">
           {{ deal.isAuction ? `puja actual${bids ? ` · ${bids}` : ""} · ` : "" }}{{
             checkedAgo ? `verificado hace ${checkedAgo}` : "sin verificar"
@@ -410,6 +412,11 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
   color: var(--ink-3);
 }
 
+.profit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
 .checked {
   margin: -4px 0 0;
   font-size: 10.5px;

@@ -46,7 +46,7 @@ const LABELS: Record<DealLabelId, DealLabel> = {
     title: "Gráfica dedicada: AutoCAD, render y video. La de diseño es la que más margen deja",
   },
   special: { id: "special", emoji: "🔄", name: "OFERTA 2 EN 1", short: "2 EN 1", title: "Convertible: se usa como laptop y como tablet" },
-  great: { id: "great", emoji: "🚨", name: "OFERTAZA", short: "OFERTAZA", title: "Puntaje de 80 o más, o 16GB+ a $130 o menos con puntaje de 70 o más" },
+  great: { id: "great", emoji: "🚨", name: "OFERTAZA", short: "OFERTAZA", title: "Puntaje de 88 o más (unos S/ 850 de ganancia), o 16GB+ a $130 o menos con puntaje de 70 o más" },
   priority: { id: "priority", emoji: "⭐", name: "PRIORITARIA", short: "Prioritaria", title: "i7 de 10.ª, 11.ª o 12.ª, i5 de 12.ª o ThinkPad serie X: lo que más sale" },
 };
 

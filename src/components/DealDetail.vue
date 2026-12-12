@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from "vue";
 import type { Deal, DealDetail, DealsRepository } from "../domain/types";
 import { useDealPresentation } from "../composables/useDealPresentation";
+import { formatPen } from "../domain/profit";
 import { dealLabels, type DealLabelId } from "../domain/dealLabels";
 import { sanitizeDescription, hasRenderableDescription } from "../domain/sanitize-description";
 
@@ -159,14 +160,16 @@ onUnmounted(() => {
                 <span class="currency">$</span>{{ Math.round(deal.price ?? 0) }}
                 <span class="unit label">{{ deal.currency }}</span>
               </div>
+              <p v-if="deal.profitPen != null && deal.salePen != null" class="price-note" title="Estimado con tus ventas reales: venta menos precio, flete de $40 y cambio a 3.70">
+                ganancia aprox. {{ formatPen(deal.profitPen) }} (venta {{ formatPen(deal.salePen) }})
+              </p>
               <p v-if="deal.isAuction" class="price-note">puja actual{{ bids ? ` con ${bids}` : "" }}, puede subir</p>
               <p v-else-if="deal.hasBestOffer" class="price-note negotiable">se puede ofertar por menos</p>
               <p v-if="overBudget" class="price-note over">por encima de tu tope de ${{ budget }}<template v-if="deal.isUrgent">, pero entra como oferta urgente (hasta $220)</template><template v-else-if="deal.isGpuSpecial">, pero entra como ESPECIAL GPU (hasta $500)</template></p>
             </div>
             <div class="score" :data-tone="scoreTone">
               <span class="score-value mono">{{ deal.score ?? "—" }}</span>
-              <span class="label">{{ deal.isWorkstation ? "puntaje de estación" : "puntaje" }}</span>
-              <span v-if="deal.isWorkstation" class="label" title="Puntaje general del cazador (CPU, RAM, disco, estado)">general {{ deal.baseScore ?? "—" }}</span>
+              <span class="label">puntaje</span>
             </div>
           </div>
 
