@@ -110,6 +110,7 @@ const VIEWS: { id: DealView; label: string }[] = [
       <span class="label">orden</span>
       <select v-model="sortBy">
         <option value="score">Puntaje</option>
+        <option v-if="format === 'buyNow'" value="profit">Ganancia</option>
         <option value="price">Precio</option>
         <option value="ending">Cierre de subasta</option>
         <option value="date">Novedad</option>

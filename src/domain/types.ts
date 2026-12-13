@@ -81,7 +81,7 @@ export function isTopSpecial(deal: Pick<Deal, "specialLabel" | "specialDemoted">
   return Boolean(deal.specialLabel) && !deal.specialDemoted;
 }
 
-export type DealSortBy = "score" | "price" | "date" | "ending";
+export type DealSortBy = "score" | "profit" | "price" | "date" | "ending";
 
 export type DealView = "unseen" | "all" | "thinkpad" | "special" | "great" | "review" | "dismissed";
 

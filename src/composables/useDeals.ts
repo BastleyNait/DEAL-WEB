@@ -1,6 +1,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { Deal, DealFormat, DealSection, DealsRepository, DealSortBy, DealView } from "../domain/types";
 import { dealFormat, isThinkPad, needsReview } from "../domain/types";
+import { compareByProfit } from "../domain/profit";
 
 const AUTO_REFRESH_MS = 60_000;
 
@@ -35,9 +36,14 @@ export function useDeals(
   // Al pasar a subastas, lo que importa es qué cierra antes — ordenar por
   // puntaje dejaría arriba cosas que terminan en una semana. Solo se cambia si
   // el orden estaba en el valor por defecto: una elección explícita se respeta.
+  // Por ganancia tampoco sirve ahí (la puja no es el precio final): se guarda
+  // para cuando se vuelve a compra directa.
+  let buyNowSort: DealSortBy = "score";
   watch(format, (next, previous) => {
-    if (next === "auction" && sortBy.value === "score") sortBy.value = "ending";
-    else if (previous === "auction" && next === "buyNow" && sortBy.value === "ending") sortBy.value = "score";
+    if (next === "auction" && (sortBy.value === "score" || sortBy.value === "profit")) {
+      buyNowSort = sortBy.value;
+      sortBy.value = "ending";
+    } else if (previous === "auction" && next === "buyNow" && sortBy.value === "ending") sortBy.value = buyNowSort;
   });
 
   let intervalId: ReturnType<typeof setInterval> | undefined;
@@ -81,6 +87,7 @@ export function useDeals(
     }
 
     return [...list].sort((a, b) => {
+      if (sortBy.value === "profit") return compareByProfit(a, b);
       if (sortBy.value === "price") return (a.price ?? Infinity) - (b.price ?? Infinity);
       if (sortBy.value === "date") return new Date(b.firstSeenAt).getTime() - new Date(a.firstSeenAt).getTime();
       if (sortBy.value === "ending") {

@@ -14,4 +14,19 @@ export function estimateProfitPen(salePen: number | null, priceUsd: number | nul
   return Math.round(salePen - (priceUsd + FREIGHT_USD) * USD_TO_PEN);
 }
 
+/**
+ * Con 50 puntos o menos no se sabe bien qué es (un cargador que nombra la CPU:
+ * el cazador le pone ese tope) o tiene varias fallas: su ganancia no es de fiar.
+ */
+const MIN_TRUSTED_SCORE = 50;
+
+/** De mayor a menor ganancia; lo que no es de fiar va después y lo que no tiene dato, al final. */
+export function compareByProfit(
+  a: { profitPen: number | null; score: number | null },
+  b: { profitPen: number | null; score: number | null },
+): number {
+  const rank = (d: typeof a) => (d.profitPen == null ? 2 : (d.score ?? 0) <= MIN_TRUSTED_SCORE ? 1 : 0);
+  return rank(a) - rank(b) || (b.profitPen ?? 0) - (a.profitPen ?? 0) || (b.score ?? 0) - (a.score ?? 0);
+}
+
 export const formatPen = (n: number) => `S/ ${n.toLocaleString("en-US")}`;
