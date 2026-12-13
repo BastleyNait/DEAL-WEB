@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { PublisherState } from "../domain/publish-types";
-import { PROFIT_HINT, USD_TO_PEN } from "../domain/profit";
+import type { ExchangeRate } from "../domain/types";
+import { computed } from "vue";
 
-defineProps<{
+const props = defineProps<{
   counts: { all: number; great: number; review: number; cheapest: number | null };
   lastUpdated: Date | null;
+  usdToPen: ExchangeRate | null;
   loading: boolean;
   syncError: string | null;
   /** Publicaciones esperando en la cola de Facebook y estado del publicador de tu PC. */
@@ -15,6 +17,13 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{ refresh: []; toggleTheme: []; publish: []; facebook: []; flyers: [] }>();
+
+const rateHint = computed(() => {
+  const r = props.usdToPen;
+  if (!r) return undefined;
+  if (!r.source || !r.checkedAt) return "No se pudo leer el dólar de hoy: se usa uno de respaldo";
+  return `Venta según ${r.source}, revisado el ${new Date(r.checkedAt).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" })}. Con este se calcula la ganancia.`;
+});
 </script>
 
 <template>
@@ -45,9 +54,9 @@ const emit = defineEmits<{ refresh: []; toggleTheme: []; publish: []; facebook: 
         <dt class="label">más barata</dt>
         <dd class="mono">{{ counts.cheapest !== null ? `$${Math.round(counts.cheapest)}` : "—" }}</dd>
       </div>
-      <div :title="PROFIT_HINT">
+      <div :title="rateHint">
         <dt class="label">dólar</dt>
-        <dd class="mono">S/ {{ USD_TO_PEN.toFixed(2) }}</dd>
+        <dd class="mono">{{ usdToPen ? `S/ ${usdToPen.rate.toFixed(3)}` : "—" }}</dd>
       </div>
     </dl>
 

@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import type { Deal, DealFormat, DealSection, DealsRepository, DealSortBy, DealView } from "../domain/types";
+import type { Deal, DealFormat, DealSection, DealsRepository, DealSortBy, DealView, ExchangeRate } from "../domain/types";
 import { dealFormat, isThinkPad, needsReview } from "../domain/types";
 import { compareByProfit } from "../domain/profit";
 
@@ -17,6 +17,7 @@ export function useDeals(
   isDismissed: (itemId: string) => boolean = () => false,
 ) {
   const deals = ref<Deal[]>([]);
+  const usdToPen = ref<ExchangeRate | null>(null);
   const loading = ref(true);
   const error = ref<string | null>(null);
   const lastUpdated = ref<Date | null>(null);
@@ -50,7 +51,9 @@ export function useDeals(
 
   async function load() {
     try {
-      deals.value = await repository.listDeals();
+      const loaded = await repository.listDeals();
+      deals.value = loaded.deals;
+      usdToPen.value = loaded.usdToPen;
       error.value = null;
       lastUpdated.value = new Date();
     } catch (err) {
@@ -152,5 +155,5 @@ export function useDeals(
     if (intervalId) clearInterval(intervalId);
   });
 
-  return { deals, loading, error, lastUpdated, view, section, format, sortBy, query, visibleDeals, counts, reload: load };
+  return { deals, usdToPen, loading, error, lastUpdated, view, section, format, sortBy, query, visibleDeals, counts, reload: load };
 }

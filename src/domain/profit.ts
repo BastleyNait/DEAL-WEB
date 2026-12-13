@@ -1,20 +1,26 @@
 /**
  * Ganancia aproximada en soles: venta estimada menos (precio + envío) × tipo de
  * cambio. La venta la calcula el cazador (est_sale_pen, DEAL HUNTER
- * domain/resale-estimate.ts); el puntaje sale de esta misma cuenta. Envío y
- * cambio son los de default-config.ts (shippingUsd,
- * publishUsdToPenRate): si se cambian allá, se cambian acá.
+ * domain/resale-estimate.ts); el puntaje sale de esta misma cuenta. El envío es
+ * shippingUsd de default-config.ts: si se cambia allá, se cambia acá. El dólar
+ * del día lo guarda el cazador en fx_rates (SUNAT, venta).
  */
 const SHIPPING_USD = 40;
-export const USD_TO_PEN = 3.7;
+/** Solo si no se pudo leer el dólar del día. */
+export const FALLBACK_USD_TO_PEN = 3.47;
 
 /** Cómo sale la ganancia, para los textos de ayuda. */
-export const PROFIT_HINT = `Ganancia: venta menos precio, envío de $${SHIPPING_USD} y dólar a S/ ${USD_TO_PEN.toFixed(2)}`;
+export const PROFIT_HINT = `Ganancia: venta menos precio, envío de $${SHIPPING_USD}, al dólar del día`;
 
 /** null en una subasta: el precio es la puja del momento, no lo que se paga. */
-export function estimateProfitPen(salePen: number | null, priceUsd: number | null, isAuction: boolean): number | null {
+export function estimateProfitPen(
+  salePen: number | null,
+  priceUsd: number | null,
+  isAuction: boolean,
+  usdToPen: number,
+): number | null {
   if (salePen == null || priceUsd == null || isAuction) return null;
-  return Math.round(salePen - (priceUsd + SHIPPING_USD) * USD_TO_PEN);
+  return Math.round(salePen - (priceUsd + SHIPPING_USD) * usdToPen);
 }
 
 /**

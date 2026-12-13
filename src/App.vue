@@ -42,7 +42,7 @@ const {
   toggleSeen: toggleDismissed,
   syncError: dismissError,
 } = useSeenDeals(new SupabaseSeenRepository(supabaseUrl, anonKey, "deal_dismissals"));
-const { deals, loading, error, lastUpdated, view, section, format, sortBy, query, visibleDeals, counts, reload } = useDeals(
+const { deals, usdToPen, loading, error, lastUpdated, view, section, format, sortBy, query, visibleDeals, counts, reload } = useDeals(
   repository,
   isSeen,
   isDismissed,
@@ -182,6 +182,7 @@ const emptyHint = computed(() => {
     <DeskHeader
       :counts="counts"
       :last-updated="lastUpdated"
+      :usd-to-pen="usdToPen"
       :loading="loading"
       :sync-error="syncError ?? dismissError"
       @refresh="reload"

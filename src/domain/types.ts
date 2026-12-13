@@ -120,8 +120,16 @@ export interface DealDetail {
   additionalImages: string[];
 }
 
+/** Dólar en soles con el que se calculó la ganancia. */
+export interface ExchangeRate {
+  rate: number;
+  /** null si no se pudo leer el del día y se usó el de respaldo. */
+  source: string | null;
+  checkedAt: string | null;
+}
+
 export interface DealsRepository {
-  listDeals(): Promise<Deal[]>;
+  listDeals(): Promise<{ deals: Deal[]; usdToPen: ExchangeRate }>;
   getDetail(itemId: string): Promise<DealDetail>;
 }
 

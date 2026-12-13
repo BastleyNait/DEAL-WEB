@@ -1,5 +1,5 @@
-import type { Deal, DealDetail, DealsRepository, ListingAspect } from "../domain/types";
-import { estimateProfitPen } from "../domain/profit";
+import type { Deal, DealDetail, DealsRepository, ExchangeRate, ListingAspect } from "../domain/types";
+import { estimateProfitPen, FALLBACK_USD_TO_PEN } from "../domain/profit";
 import { isWorkstationPick } from "../domain/workstation";
 
 // Tope de filas por respuesta de la API REST de Supabase (max_rows).
@@ -47,7 +47,7 @@ interface DealRow {
   est_sale_pen: number | null;
 }
 
-function toDeal(row: DealRow): Deal {
+function toDeal(row: DealRow, usdToPen: number): Deal {
   const isWorkstation = (row.gpu_special ?? false) || isWorkstationPick(row.title, row.gpu, row.price, row.cpu_match);
   return {
     itemId: row.item_id,
@@ -58,7 +58,7 @@ function toDeal(row: DealRow): Deal {
     cpuMatch: row.cpu_match,
     score: row.score,
     salePen: row.est_sale_pen ?? null,
-    profitPen: estimateProfitPen(row.est_sale_pen ?? null, row.price, row.is_auction),
+    profitPen: estimateProfitPen(row.est_sale_pen ?? null, row.price, row.is_auction, usdToPen),
     isGreatDeal: row.is_great_deal,
     isPriority: row.is_priority,
     hasDescription: row.has_description,
@@ -105,7 +105,8 @@ export class SupabaseDealsRepository implements DealsRepository {
    * aunque tengan puntaje bajo. El item_id al final del orden hace que el
    * corte entre páginas sea estable (sin repetidos ni huecos).
    */
-  async listDeals(): Promise<Deal[]> {
+  async listDeals(): Promise<{ deals: Deal[]; usdToPen: ExchangeRate }> {
+    const pendingRate = this.getUsdToPen();
     const rows: DealRow[] = [];
     for (let offset = 0; ; offset += PAGE_SIZE) {
       const url =
@@ -126,7 +127,22 @@ export class SupabaseDealsRepository implements DealsRepository {
       rows.push(...page);
       if (page.length < PAGE_SIZE) break;
     }
-    return rows.map(toDeal);
+    const usdToPen = await pendingRate;
+    return { deals: rows.map((row) => toDeal(row, usdToPen.rate)), usdToPen };
+  }
+
+  /** Nunca falla: sin el dólar del día, las ofertas se ven igual con el de respaldo. */
+  private async getUsdToPen(): Promise<ExchangeRate> {
+    try {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/fx_rates?pair=eq.USDPEN&select=rate,source,checked_at`, {
+        headers: { apikey: this.anonKey, Authorization: `Bearer ${this.anonKey}` },
+      });
+      const [row] = res.ok ? ((await res.json()) as { rate: number; source: string; checked_at: string }[]) : [];
+      if (row) return { rate: Number(row.rate), source: row.source, checkedAt: row.checked_at };
+    } catch {
+      // Sigue con el de respaldo.
+    }
+    return { rate: FALLBACK_USD_TO_PEN, source: null, checkedAt: null };
   }
 
   async getDetail(itemId: string): Promise<DealDetail> {
