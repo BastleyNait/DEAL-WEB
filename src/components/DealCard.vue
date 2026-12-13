@@ -83,7 +83,9 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
           </div>
         </div>
 
-        <p v-if="deal.profitPen != null" class="profit">gana {{ formatPen(deal.profitPen) }} aprox.</p>
+        <p v-if="deal.salePen != null" class="sale">
+          se vende a {{ formatPen(deal.salePen) }}<template v-if="deal.profitPen != null"> · <b>gana {{ formatPen(deal.profitPen) }}</b></template>
+        </p>
         <p class="checked">
           {{ deal.isAuction ? `puja actual${bids ? ` · ${bids}` : ""} · ` : "" }}{{
             checkedAgo ? `verificado hace ${checkedAgo}` : "sin verificar"
@@ -412,8 +414,11 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
   color: var(--ink-3);
 }
 
-.profit {
+.sale {
   font-size: 12px;
+  color: var(--ink-3);
+}
+.sale b {
   font-weight: 600;
   color: var(--ink);
 }

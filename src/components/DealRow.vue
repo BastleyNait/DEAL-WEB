@@ -5,7 +5,7 @@ import { dealLabels } from "../domain/dealLabels";
 import { computed } from "vue";
 import { brandInitials } from "../domain/listing-specs";
 import { useDealPresentation } from "../composables/useDealPresentation";
-import { formatPen } from "../domain/profit";
+import { formatPen, PROFIT_HINT } from "../domain/profit";
 
 const props = defineProps<{ deal: Deal; budget: number; now: number; seen: boolean; dismissed: boolean; published: boolean }>();
 const emit = defineEmits<{ open: [Deal]; toggleSeen: [string]; toggleDismissed: [string] }>();
@@ -71,7 +71,8 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
         <div class="price mono">
           <span class="currency">$</span>{{ Math.round(deal.price ?? 0) }}
         </div>
-        <span v-if="deal.profitPen != null" class="price-note profit" title="Ganancia aproximada en soles">gana {{ formatPen(deal.profitPen) }}</span>
+        <span v-if="deal.salePen != null" class="price-note" title="Precio de venta aproximado">se vende a {{ formatPen(deal.salePen) }}</span>
+        <span v-if="deal.profitPen != null" class="price-note profit" :title="PROFIT_HINT">gana {{ formatPen(deal.profitPen) }}</span>
         <span v-if="deal.isAuction" class="price-note">puja actual{{ bids ? ` · ${bids}` : "" }}</span>
         <span v-else-if="deal.hasBestOffer" class="price-note negotiable">acepta oferta</span>
         <span v-if="overBudget" class="price-note over">{{ deal.isAuction ? "ya pasó tu tope" : "sobre tope · negociar" }}</span>

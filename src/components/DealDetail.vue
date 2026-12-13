@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from "vue";
 import type { Deal, DealDetail, DealsRepository } from "../domain/types";
 import { useDealPresentation } from "../composables/useDealPresentation";
-import { formatPen } from "../domain/profit";
+import { formatPen, PROFIT_HINT } from "../domain/profit";
 import { dealLabels, type DealLabelId } from "../domain/dealLabels";
 import { sanitizeDescription, hasRenderableDescription } from "../domain/sanitize-description";
 
@@ -160,8 +160,8 @@ onUnmounted(() => {
                 <span class="currency">$</span>{{ Math.round(deal.price ?? 0) }}
                 <span class="unit label">{{ deal.currency }}</span>
               </div>
-              <p v-if="deal.profitPen != null && deal.salePen != null" class="price-note" title="Estimado con tus ventas reales: venta menos precio, flete de $40 y cambio a 3.70">
-                ganancia aprox. {{ formatPen(deal.profitPen) }} (venta {{ formatPen(deal.salePen) }})
+              <p v-if="deal.salePen != null" class="price-note" :title="`Venta estimada con tus ventas reales. ${PROFIT_HINT}`">
+                se vende a {{ formatPen(deal.salePen) }} aprox.<template v-if="deal.profitPen != null"> · ganancia {{ formatPen(deal.profitPen) }}</template>
               </p>
               <p v-if="deal.isAuction" class="price-note">puja actual{{ bids ? ` con ${bids}` : "" }}, puede subir</p>
               <p v-else-if="deal.hasBestOffer" class="price-note negotiable">se puede ofertar por menos</p>

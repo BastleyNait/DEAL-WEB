@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PublisherState } from "../domain/publish-types";
+import { PROFIT_HINT, USD_TO_PEN } from "../domain/profit";
 
 defineProps<{
   counts: { all: number; great: number; review: number; cheapest: number | null };
@@ -43,6 +44,10 @@ const emit = defineEmits<{ refresh: []; toggleTheme: []; publish: []; facebook: 
       <div>
         <dt class="label">más barata</dt>
         <dd class="mono">{{ counts.cheapest !== null ? `$${Math.round(counts.cheapest)}` : "—" }}</dd>
+      </div>
+      <div :title="PROFIT_HINT">
+        <dt class="label">dólar</dt>
+        <dd class="mono">S/ {{ USD_TO_PEN.toFixed(2) }}</dd>
       </div>
     </dl>
 

@@ -1,17 +1,20 @@
 /**
- * Ganancia aproximada en soles: venta estimada menos (precio + flete) × tipo de
+ * Ganancia aproximada en soles: venta estimada menos (precio + envío) × tipo de
  * cambio. La venta la calcula el cazador (est_sale_pen, DEAL HUNTER
- * domain/resale-estimate.ts); el puntaje sale de esta misma cuenta. Flete y
- * cambio son los de default-config.ts (publishMarkupFlatUsd,
+ * domain/resale-estimate.ts); el puntaje sale de esta misma cuenta. Envío y
+ * cambio son los de default-config.ts (shippingUsd,
  * publishUsdToPenRate): si se cambian allá, se cambian acá.
  */
-const FREIGHT_USD = 40;
-const USD_TO_PEN = 3.7;
+const SHIPPING_USD = 40;
+export const USD_TO_PEN = 3.7;
+
+/** Cómo sale la ganancia, para los textos de ayuda. */
+export const PROFIT_HINT = `Ganancia: venta menos precio, envío de $${SHIPPING_USD} y dólar a S/ ${USD_TO_PEN.toFixed(2)}`;
 
 /** null en una subasta: el precio es la puja del momento, no lo que se paga. */
 export function estimateProfitPen(salePen: number | null, priceUsd: number | null, isAuction: boolean): number | null {
   if (salePen == null || priceUsd == null || isAuction) return null;
-  return Math.round(salePen - (priceUsd + FREIGHT_USD) * USD_TO_PEN);
+  return Math.round(salePen - (priceUsd + SHIPPING_USD) * USD_TO_PEN);
 }
 
 /**
