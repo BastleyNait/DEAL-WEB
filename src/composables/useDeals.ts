@@ -24,7 +24,7 @@ export function useDeals(
 
   // Arranca en "sin ver": lo primero que querés es lo que todavía no miraste.
   const view = ref<DealView>("unseen");
-  // Las ESPECIAL GPU (estaciones de trabajo, hasta $500) viven en su propio
+  // Las ESPECIAL GPU (estaciones de trabajo, hasta $400) viven en su propio
   // apartado: no se mezclan con la mesa de compra de siempre.
   const section = ref<DealSection>("deals");
   const inSection = (d: Deal) => (section.value === "workstations" ? d.isWorkstation : !d.isWorkstation);

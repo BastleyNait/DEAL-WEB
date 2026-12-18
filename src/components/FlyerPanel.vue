@@ -243,7 +243,7 @@ function fixBurned() {
   dirty.value = true;
 }
 
-// ---- Portada en la tienda (y por lo tanto en Facebook) -------------------------
+// ---- Flyer como última foto en la tienda (y por lo tanto en Facebook) ----------
 const coverBusy = ref(false);
 const coverProductId = ref("");
 const coverStale = computed(() => (selected.value ? coverIsStale(selected.value, draft.value) : false));
@@ -261,7 +261,7 @@ async function setCover() {
   errorMessage.value = null;
   message.value = null;
   try {
-    // La portada se arma con lo guardado: primero se guardan los cambios.
+    // El flyer se arma con lo guardado: primero se guardan los cambios.
     if (dirty.value) {
       await props.client.save(selected.value.id, draft.value);
       dirty.value = false;
@@ -269,12 +269,12 @@ async function setCover() {
     const result = await props.client.setCover(selected.value.id, coverProductId.value || undefined);
     await reloadList();
     message.value =
-      `Listo: es la primera foto de la laptop en revolt-laptops.com/laptops/${result.slug}. ` +
+      `Listo: es la última foto de la laptop en revolt-laptops.com/laptops/${result.slug}; la primera sigue siendo una foto real. ` +
       (result.facebookPosted
-        ? "Ya estaba publicada en Facebook: ese aviso no cambia solo; las próximas publicaciones sí salen con el flyer."
+        ? "Ya estaba publicada en Facebook: ese aviso no cambia solo; las próximas publicaciones sí salen con el flyer al final."
         : "Facebook la va a usar cuando la publique.");
   } catch (err) {
-    errorMessage.value = `No se pudo poner de portada: ${err instanceof Error ? err.message : String(err)}`;
+    errorMessage.value = `No se pudo agregar el flyer a las fotos: ${err instanceof Error ? err.message : String(err)}`;
   } finally {
     coverBusy.value = false;
   }
@@ -287,7 +287,7 @@ async function removeCover() {
   try {
     await props.client.removeCover(selected.value.id);
     await reloadList();
-    message.value = "Portada quitada: la laptop vuelve a sus fotos de antes.";
+    message.value = "Flyer quitado: la laptop vuelve a sus fotos de antes.";
   } catch (err) {
     errorMessage.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -567,10 +567,10 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
             <section class="cover" :class="{ on: !!selected.coverUrl }">
               <template v-if="selected.coverUrl">
                 <p>
-                  <strong>✓ Es la portada en la tienda</strong>
+                  <strong>✓ Está en las fotos de la tienda (al final)</strong>
                   <span v-if="coverProductName"> · {{ coverProductName }}</span>
                 </p>
-                <p v-if="coverStale || dirty" class="stale">Cambiaste el flyer: la portada todavía es la versión anterior.</p>
+                <p v-if="coverStale || dirty" class="stale">Cambiaste el flyer: en la tienda todavía está la versión anterior.</p>
                 <div class="actions">
                   <button
                     v-if="coverStale || dirty"
@@ -579,14 +579,14 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
                     :disabled="coverBusy || !previewUrl"
                     @click="setCover"
                   >
-                    {{ coverBusy ? "Subiendo…" : "Actualizar portada" }}
+                    {{ coverBusy ? "Subiendo…" : "Actualizar en la tienda" }}
                   </button>
-                  <button type="button" class="ghost" :disabled="coverBusy" @click="removeCover">Quitar portada</button>
+                  <button type="button" class="ghost" :disabled="coverBusy" @click="removeCover">Quitar de la tienda</button>
                 </div>
               </template>
               <template v-else>
                 <p>
-                  <strong>Portada</strong> · queda como primera foto en la tienda, y Facebook la usa al publicar.
+                  <strong>Flyer al final</strong> · queda como última foto en la tienda, como resumen, y Facebook la usa al publicar. La primera foto debe ser real: la laptop prendida mostrando sus specs.
                 </p>
                 <label v-if="!selected.productId" class="cover-pick">
                   <span>¿De qué laptop de la tienda?</span>
@@ -602,7 +602,7 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
                     :disabled="coverBusy || !previewUrl || (!selected.productId && !coverProductId)"
                     @click="setCover"
                   >
-                    {{ coverBusy ? "Subiendo a la tienda…" : "Poner de portada" }}
+                    {{ coverBusy ? "Subiendo a la tienda…" : "Agregar a las fotos" }}
                   </button>
                 </div>
               </template>

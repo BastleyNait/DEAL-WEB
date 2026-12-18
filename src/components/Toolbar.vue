@@ -54,7 +54,7 @@ const VIEWS: { id: DealView; label: string }[] = [
       role="tab"
       :aria-selected="section === 'workstations'"
       :class="{ active: section === 'workstations' }"
-      title="ESPECIAL GPU: gráfica de diseño (P620 o mejor) hasta $500. Puntaje relativo a la gráfica y al precio."
+      title="ESPECIAL GPU: gráfica de diseño (P620 o mejor) hasta $400. Puntaje relativo a la gráfica y al precio."
       @click="section = 'workstations'"
     >
       🖥️ Estaciones de trabajo
@@ -63,7 +63,7 @@ const VIEWS: { id: DealView; label: string }[] = [
   </div>
   <div class="toolbar">
     <p v-if="section === 'workstations'" class="section-note">
-      Gráfica de diseño hasta $500. El puntaje sale de la ganancia estimada: una T550 a $495 deja poco y saca poco, una P15v a $190 saca mucho.
+      Gráfica de diseño hasta $400. El puntaje sale de la ganancia estimada: una T550 a $395 deja poco y saca poco, una P15v a $190 saca mucho.
     </p>
     <div v-else class="segmented" role="tablist">
       <button

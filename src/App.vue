@@ -160,7 +160,7 @@ const emptyHint = computed(() => {
   if (view.value === "special")
     return "Ahora mismo no hay ninguna laptop 2 en 1 disponible que cumpla el criterio. El cazador las busca en cada pasada.";
   if (section.value === "workstations")
-    return "Ahora mismo no hay ninguna estación de trabajo (gráfica P620 o mejor, hasta $500) que cumpla el criterio. El cazador las busca en cada pasada.";
+    return "Ahora mismo no hay ninguna estación de trabajo (gráfica P620 o mejor, hasta $400) que cumpla el criterio. El cazador las busca en cada pasada.";
   if (view.value === "thinkpad") return "Ahora mismo no hay ninguna ThinkPad que cumpla el criterio.";
   if (view.value === "dismissed") return "No descartaste nada. Con ✕ en una oferta, deja de aparecer.";
   if (view.value === "great") return "Todavía no apareció ninguna por debajo de $160 ni con puntaje alto.";
