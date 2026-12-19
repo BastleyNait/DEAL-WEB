@@ -107,13 +107,16 @@ function boughtLabel(p: Purchase): string {
   return p.source === "telegram" ? `🛒 ${p.boughtBy ?? "Telegram"} · ${date}` : `agregada a mano · ${date}`;
 }
 
+// El panel queda abierto por detrás al cerrarlo (App lo oculta, no lo
+// desarma): si se abre desde otra oferta con un borrador a medias, se pregunta
+// antes de reemplazarlo.
 watch(
   () => props.prefilledUrl,
   (url) => {
-    if (url) {
-      pastedUrl.value = url;
-      resolveUrl(url);
-    }
+    if (!url || url === pastedUrl.value) return;
+    if (step.value === "draft" && !confirm(`Tienes "${title.value || "una laptop"}" a medio publicar. ¿Reemplazarla por la nueva oferta?`)) return;
+    pastedUrl.value = url;
+    resolveUrl(url);
   },
   { immediate: true },
 );
@@ -139,7 +142,8 @@ watch(step, (s) => {
 </script>
 
 <template>
-  <div class="backdrop" @click.self="emit('close')">
+  <!-- Clic afuera NO cierra: se perdía lo que estabas haciendo. Se cierra con ✕. -->
+  <div class="backdrop">
     <div class="dialog" role="dialog" aria-modal="true" aria-label="Publicar en la tienda">
       <header class="head">
         <div class="head-main">

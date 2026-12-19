@@ -17,7 +17,12 @@ import {
   type StudioStatus,
 } from "../domain/flyer";
 
-const props = defineProps<{ client: FlyerClient; publishClient: PublishClient }>();
+const props = defineProps<{
+  client: FlyerClient;
+  publishClient: PublishClient;
+  /** App oculta el panel en vez de desarmarlo (así no se pierde lo que estabas haciendo). */
+  open?: boolean;
+}>();
 const emit = defineEmits<{ close: [] }>();
 
 // ---- Estado del recortador (tu PC) y lista de flyers -------------------------
@@ -45,6 +50,7 @@ onMounted(async () => {
   await Promise.all([refreshStudio(), reloadList()]);
   if (flyers.value.length === 0) startNew();
   poll = setInterval(() => {
+    if (props.open === false) return; // oculto: no consultar
     refreshStudio();
     if (pending.value) reloadList();
   }, 4000);
@@ -93,6 +99,75 @@ async function startNew() {
   message.value = null;
   errorMessage.value = null;
   await loadCatalog();
+}
+
+// ---- Lista de "Nuevo flyer": búsqueda, filtros y orden ------------------------
+type CatalogFilter = "sin-flyer" | "todas" | "con-flyer" | "publicadas" | "borradores";
+type CatalogSort = "sin-flyer" | "nombre" | "precio-desc" | "precio-asc";
+const CATALOG_FILTERS: { id: CatalogFilter; label: string }[] = [
+  { id: "sin-flyer", label: "Sin flyer" },
+  { id: "con-flyer", label: "Con flyer" },
+  { id: "publicadas", label: "En la tienda" },
+  { id: "borradores", label: "Borradores" },
+  { id: "todas", label: "Todas" },
+];
+const catalogQuery = ref("");
+const catalogFilter = ref<CatalogFilter>("sin-flyer");
+const catalogSort = ref<CatalogSort>("sin-flyer");
+const catalogBrand = ref("");
+
+/** Laptops de la tienda que ya tienen un flyer (hecho para ella o puesto en sus fotos). */
+const withFlyer = computed(() => {
+  const ids = new Set<string>();
+  for (const f of flyers.value) {
+    if (f.productId) ids.add(f.productId);
+    if (f.coverProductId) ids.add(f.coverProductId);
+  }
+  return ids;
+});
+const catalogBrands = computed(() =>
+  [...new Set(catalog.value.map((l) => l.brand?.trim()).filter((b): b is string => !!b))].sort((a, b) => a.localeCompare(b)),
+);
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function catalogCount(filter: CatalogFilter): number {
+  return catalog.value.filter((l) => matchesFilter(l, filter)).length;
+}
+function matchesFilter(l: StoreLaptop, filter: CatalogFilter): boolean {
+  if (filter === "sin-flyer") return !withFlyer.value.has(l.productId);
+  if (filter === "con-flyer") return withFlyer.value.has(l.productId);
+  if (filter === "publicadas") return l.isActive;
+  if (filter === "borradores") return !l.isActive;
+  return true;
+}
+const visibleCatalog = computed(() => {
+  const words = norm(catalogQuery.value).split(/\s+/).filter(Boolean);
+  const list = catalog.value.filter((l) => {
+    if (!matchesFilter(l, catalogFilter.value)) return false;
+    if (catalogBrand.value && l.brand?.trim() !== catalogBrand.value) return false;
+    const text = norm([l.name, l.brand, l.processor, l.ram, l.storage].filter(Boolean).join(" "));
+    return words.every((w) => text.includes(w));
+  });
+  const byName = (a: StoreLaptop, b: StoreLaptop) => a.name.localeCompare(b.name);
+  const sorters: Record<CatalogSort, (a: StoreLaptop, b: StoreLaptop) => number> = {
+    // Lo que falta hacer primero: sin flyer, después en la tienda antes que borradores.
+    "sin-flyer": (a, b) =>
+      Number(withFlyer.value.has(a.productId)) - Number(withFlyer.value.has(b.productId)) ||
+      Number(b.isActive) - Number(a.isActive) ||
+      byName(a, b),
+    nombre: byName,
+    "precio-desc": (a, b) => b.price - a.price || byName(a, b),
+    "precio-asc": (a, b) => a.price - b.price || byName(a, b),
+  };
+  return [...list].sort(sorters[catalogSort.value]);
+});
+function clearCatalogFilters() {
+  catalogQuery.value = "";
+  catalogFilter.value = "todas";
+  catalogBrand.value = "";
+}
+function storePrice(l: StoreLaptop): string {
+  const symbol = l.currency === "PEN" ? "S/" : l.currency === "USD" ? "$" : l.currency;
+  return `${symbol} ${Math.round(l.price).toLocaleString("en-US")}`;
 }
 
 async function loadCatalog() {
@@ -492,7 +567,8 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
 </script>
 
 <template>
-  <div class="backdrop" @click.self="emit('close')">
+  <!-- Clic afuera NO cierra: se perdía lo que estabas haciendo. Se cierra con ✕. -->
+  <div class="backdrop">
     <div class="dialog" role="dialog" aria-modal="true" aria-label="Flyers de laptops">
       <header class="head">
         <div class="head-main">
@@ -584,18 +660,64 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
               </label>
               <p v-if="catalogLoading" class="empty">Leyendo las laptops de revolt-laptops.com…</p>
               <p v-if="sourceLoading" class="empty">Leyendo la laptop…</p>
-              <ul v-if="!sourceLoading" class="catalog">
-                <li v-for="l in catalog" :key="l.productId">
+              <template v-if="!sourceLoading && catalog.length">
+                <div class="catalog-tools">
+                  <input
+                    v-model="catalogQuery"
+                    type="search"
+                    class="catalog-search"
+                    placeholder="Buscar: modelo, i7, 16GB, T14…"
+                    aria-label="Buscar laptop"
+                  />
+                  <select v-model="catalogBrand" aria-label="Marca">
+                    <option value="">Todas las marcas</option>
+                    <option v-for="b in catalogBrands" :key="b" :value="b">{{ b }}</option>
+                  </select>
+                  <select v-model="catalogSort" aria-label="Ordenar">
+                    <option value="sin-flyer">Pendientes primero</option>
+                    <option value="nombre">Nombre (A-Z)</option>
+                    <option value="precio-desc">Precio: mayor a menor</option>
+                    <option value="precio-asc">Precio: menor a mayor</option>
+                  </select>
+                </div>
+                <div class="segmented catalog-filters" role="radiogroup" aria-label="Filtrar laptops">
+                  <button
+                    v-for="f in CATALOG_FILTERS"
+                    :key="f.id"
+                    type="button"
+                    role="radio"
+                    :aria-checked="catalogFilter === f.id"
+                    :class="{ active: catalogFilter === f.id }"
+                    @click="catalogFilter = f.id"
+                  >
+                    {{ f.label }} <span class="mono count">{{ catalogCount(f.id) }}</span>
+                  </button>
+                </div>
+              </template>
+              <ul v-if="!sourceLoading && visibleCatalog.length" class="catalog">
+                <li v-for="l in visibleCatalog" :key="l.productId">
                   <button type="button" class="laptop" @click="pickLaptop(l)">
                     <img v-if="l.image" :src="l.image" alt="" loading="lazy" decoding="async" />
+                    <span v-else class="laptop-noimg" aria-hidden="true">sin foto</span>
                     <span class="laptop-text">
                       <span class="laptop-name">{{ l.name }}</span>
                       <span class="laptop-specs mono">{{ [l.processor, l.ram, l.storage].filter(Boolean).join(" · ") }}</span>
+                      <span class="laptop-meta mono">
+                        {{ storePrice(l) }} · {{ l.photos }} foto{{ l.photos === 1 ? "" : "s" }}
+                        <template v-if="l.inTransit"> · en camino</template>
+                      </span>
                     </span>
-                    <span v-if="!l.isActive" class="chip">Borrador</span>
+                    <span class="laptop-chips">
+                      <span v-if="withFlyer.has(l.productId)" class="chip ok">Con flyer</span>
+                      <span v-if="!l.isActive" class="chip">Borrador</span>
+                    </span>
                   </button>
                 </li>
               </ul>
+              <p v-else-if="!sourceLoading && !catalogLoading && catalog.length" class="empty">
+                Ninguna laptop con esos filtros.
+                <button type="button" class="link-btn" @click="clearCatalogFilters">Ver todas</button>
+              </p>
             </template>
 
             <template v-else>
@@ -1056,6 +1178,73 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
 .laptop-specs {
   font-size: 11.5px;
   color: var(--ink-2);
+}
+.laptop-meta {
+  font-size: 11px;
+  color: var(--ink-3, var(--ink-2));
+}
+.laptop-noimg {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 54px;
+  font-size: 10px;
+  color: var(--ink-2);
+  border: 1px dashed var(--rule);
+  border-radius: 6px;
+}
+.laptop-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.chip.ok {
+  color: var(--link);
+  border-color: var(--link);
+}
+.catalog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.catalog-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.catalog-tools input,
+.catalog-tools select {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.catalog-filters button {
+  padding: 6px 12px;
+}
+.catalog-filters .count {
+  margin-left: 4px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+.link-btn {
+  font: inherit;
+  color: var(--link);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .upload {

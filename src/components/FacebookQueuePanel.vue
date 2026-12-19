@@ -297,7 +297,8 @@ const queueAllPending = () =>
 </script>
 
 <template>
-  <div class="backdrop" @click.self="emit('close')">
+  <!-- Clic afuera NO cierra: se perdía lo que estabas haciendo. Se cierra con ✕. -->
+  <div class="backdrop">
     <div class="dialog" role="dialog" aria-modal="true" aria-label="Publicar en Facebook">
       <header class="head">
         <div class="head-main">

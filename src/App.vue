@@ -94,19 +94,38 @@ const { purchases, pending: pendingPurchases, reload: reloadPurchases } = usePur
 // Flyers: la foto la recorta tu PC (DEAL-STUDIO), la plantilla la arma la nube (/api/flyer).
 const flyerClient = new SupabaseFlyerClient(supabaseUrl, anonKey, publishToken);
 const flyersOpen = ref(false);
+// Se arma la primera vez que se abre y después solo se oculta: cerrar con ✕
+// no borra la laptop elegida ni lo editado.
+const flyersMounted = ref(false);
+watch(flyersOpen, (open) => {
+  if (open) flyersMounted.value = true;
+});
 
 const publishOpen = ref(false);
 const publishPrefillUrl = ref<string | undefined>(undefined);
+// Igual que los flyers: al cerrar se oculta y el borrador sigue ahí al volver.
+// Solo se desarma (y la próxima vez abre limpio) después de publicar.
+const publishMounted = ref(false);
+const publishDone = ref(false);
 
 function openPublish(url?: string) {
   publishPrefillUrl.value = url;
+  publishMounted.value = true;
   publishOpen.value = true;
   // Lo marcado en Telegram desde la última vez aparece sin recargar la página.
   reloadPurchases();
 }
 function closePublish() {
   publishOpen.value = false;
-  publishPrefillUrl.value = undefined;
+  if (publishDone.value) {
+    publishMounted.value = false;
+    publishDone.value = false;
+    publishPrefillUrl.value = undefined;
+  }
+}
+function onPublished() {
+  publishDone.value = true;
+  reloadPublications();
 }
 
 // Abrir el detalle cuenta como haberla revisado.
@@ -251,12 +270,13 @@ const emptyHint = computed(() => {
     />
 
     <PublishPanel
-      v-if="publishOpen"
+      v-if="publishMounted"
+      v-show="publishOpen"
       :client="publishClient"
       :prefilled-url="publishPrefillUrl"
       :pending-purchases="pendingPurchases"
       @close="closePublish"
-      @published="reloadPublications"
+      @published="onPublished"
       @purchases-changed="reloadPurchases"
     />
 
@@ -271,7 +291,14 @@ const emptyHint = computed(() => {
       @changed="reloadPublications"
     />
 
-    <FlyerPanel v-if="flyersOpen" :client="flyerClient" :publish-client="publishClient" @close="flyersOpen = false" />
+    <FlyerPanel
+      v-if="flyersMounted"
+      v-show="flyersOpen"
+      :open="flyersOpen"
+      :client="flyerClient"
+      :publish-client="publishClient"
+      @close="flyersOpen = false"
+    />
   </template>
 </template>
 
