@@ -222,6 +222,9 @@ export interface BrandLogos {
   lenovo: FlyerImage;
   hpDark: FlyerImage;
   hpLight: FlyerImage;
+  lenovoLight: FlyerImage;
+  thinkpadDark: FlyerImage;
+  thinkpadLight: FlyerImage;
 }
 
 /**
@@ -232,15 +235,17 @@ function brandLine(brand: string, size: number, logos: BrandLogos | undefined, d
   const m = /^(lenovo|hp)\b\s*(.*)$/i.exec(brand.trim());
   const text = (t: string) => div({ fontSize: size, fontWeight: 700, letterSpacing: 1, lineHeight: 1, color: V.ink }, t.toUpperCase());
   if (!m || !logos) return text(brand);
+  const img = (src: FlyerImage, height: number) =>
+    h("img", { src: src.src, height, width: Math.round((src.width / src.height) * height) });
   const isHp = m[1]!.toLowerCase() === "hp";
-  const img = isHp ? (dark ? logos.hpLight : logos.hpDark) : logos.lenovo;
-  // El recuadro de Lenovo un poco más alto que las mayúsculas; la marca de HP, más alta (es vertical).
-  const height = Math.round(size * (isHp ? 1.35 : 1.25));
-  return div(
-    { alignItems: "center", gap: Math.round(size * 0.3) },
-    h("img", { src: img.src, height, width: Math.round((img.width / img.height) * height) }),
-    m[2] ? text(m[2]) : null,
-  );
+  // Lenovo: el recuadro a la altura de las mayúsculas, sin que pese más que el texto. HP es vertical: un poco más alto.
+  const first = isHp ? img(dark ? logos.hpLight : logos.hpDark, Math.round(size * 1.25)) : img(dark ? logos.lenovoLight : logos.lenovo, Math.round(size * 0.95));
+  const rest = m[2]?.trim() ?? "";
+  const tp = /^thinkpad\b\s*(.*)$/i.exec(rest);
+  const tail = tp
+    ? [img(dark ? logos.thinkpadLight : logos.thinkpadDark, Math.round(size * 1.05)), tp[1] ? text(tp[1]) : null]
+    : [rest ? text(rest) : null];
+  return div({ alignItems: "center", gap: Math.round(size * 0.3) }, first, ...tail);
 }
 
 export function vitrinaTemplate(
@@ -263,7 +268,7 @@ export function vitrinaTemplate(
   const model = specs.model.toUpperCase();
   const titleW = 700;
   const brandSize = fit(brand, titleW, 64, 0.52);
-  const modelSize = fit(model, titleW, 118, 0.52);
+  const modelSize = fit(model, titleW, 100, 0.52);
 
   const boxW = 900;
   const boxH = L.laptopBottom - L.laptopTop;
