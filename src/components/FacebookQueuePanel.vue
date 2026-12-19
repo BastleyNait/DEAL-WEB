@@ -63,28 +63,11 @@ const STATUS_BADGE: Record<FacebookStatus, string> = {
   posted: "Ya publicada",
 };
 
-const laptops = computed(() =>
-  [...catalog.value].sort(
-    (a, b) =>
-      Number(b.isActive) - Number(a.isActive) ||
-      STATUS_ORDER[statusOf(a)] - STATUS_ORDER[statusOf(b)] ||
-      a.name.localeCompare(b.name),
-  ),
-);
-
 const specsLine = (l: StoreLaptop) => [l.processor, l.ram, l.storage].filter(Boolean).join(" · ");
 const priceText = (l: StoreLaptop) =>
   `${l.currency === "PEN" ? "S/" : l.currency} ${Math.round(l.price).toLocaleString("es-PE")}`;
 const storeUrl = (l: StoreLaptop) => `https://revolt-laptops.com/laptops/${l.slug}`;
 const canQueue = (l: StoreLaptop) => ["none", "skipped", "failed"].includes(statusOf(l));
-
-// Publicaciones que ya no coinciden con ninguna laptop de la tienda (borradas en
-// /admin): se siguen mostrando para no perderlas de vista.
-const orphans = computed(() => {
-  if (catalog.value.length === 0) return [];
-  const slugs = new Set(catalog.value.map((l) => l.slug));
-  return props.publications.filter((p) => !p.storeSlug || !slugs.has(p.storeSlug));
-});
 
 const online = computed(() => props.publisher.state !== "offline");
 const stateText = computed(() => {
@@ -224,13 +207,43 @@ function onEdited(msg: string) {
   errorMessage.value = null;
   emit("changed");
 }
-const pubOf = (l: StoreLaptop) => publicationBySlug.value.get(l.slug);
 const shortError = (e: string | null) => (e ? e.split("Captura:")[0]!.split(/\r?\n/)[0]!.slice(0, 160) : "");
 
-// Solo las activas: un borrador todavía no está en la tienda, se encola a mano.
-const pendingLaptops = computed(() =>
-  laptops.value.filter((l) => l.isActive && ["none", "skipped"].includes(statusOf(l))),
+// Columna izquierda: lo que hoy se vende en la tienda. Primero las que están
+// en stock, después las de preventa ("En camino"); las agotadas y los
+// borradores no se muestran.
+const isListed = (l: StoreLaptop) => l.isActive && (l.stock > 0 || l.inTransit);
+const byName = (a: StoreLaptop, b: StoreLaptop) => a.name.localeCompare(b.name);
+const inStock = computed(() => catalog.value.filter((l) => isListed(l) && !l.inTransit).sort(byName));
+const preorder = computed(() => catalog.value.filter((l) => isListed(l) && l.inTransit).sort(byName));
+const listedCount = computed(() => inStock.value.length + preorder.value.length);
+
+const laptopBySlug = computed(() => new Map(catalog.value.map((l) => [l.slug, l])));
+const laptopOf = (p: PublicationStatus) => (p.storeSlug ? laptopBySlug.value.get(p.storeSlug) : undefined);
+
+// Columna derecha: la cola de publicación (en cola primero, después las que fallaron).
+const queue = computed(() =>
+  props.publications
+    .filter((p) => p.facebookStatus === "queued" || p.facebookStatus === "failed")
+    .sort((a, b) => STATUS_ORDER[a.facebookStatus] - STATUS_ORDER[b.facebookStatus] || (a.title ?? "").localeCompare(b.title ?? "")),
 );
+
+const removeFromQueue = (p: PublicationStatus) =>
+  run(async () => {
+    await props.client.unqueueFacebookJob(p.itemId);
+    return `“${p.title ?? p.itemId}” salió de la cola.`;
+  });
+const clearFailed = () => {
+  const failed = queue.value.filter((p) => p.facebookStatus === "failed");
+  if (!failed.length || !window.confirm(`¿Quitar de la cola las ${failed.length} que fallaron? Las laptops de la tienda no se tocan.`)) return;
+  void run(async () => {
+    for (const p of failed) await props.client.unqueueFacebookJob(p.itemId);
+    return `${failed.length} fallidas salieron de la cola.`;
+  });
+};
+
+// Solo las que se ven en la tienda: un borrador o una agotada no se encola.
+const pendingLaptops = computed(() => [...inStock.value, ...preorder.value].filter((l) => ["none", "skipped"].includes(statusOf(l))));
 const queueAllPending = () =>
   run(async () => {
     const batch = [...pendingLaptops.value];
@@ -337,79 +350,87 @@ const queueAllPending = () =>
           Leyendo las laptops de revolt-laptops.com…
         </p>
 
-        <section v-if="laptops.length" class="group">
-          <h3 class="label">Laptops en revolt-laptops.com · {{ laptops.length }}</h3>
-          <ul>
-            <template v-for="l in laptops" :key="l.productId">
-            <li class="laptop" :class="{ draft: !l.isActive }">
-              <a :href="storeUrl(l)" target="_blank" rel="noopener" class="thumb" title="Abrir en la tienda">
-                <img v-if="l.image" :src="l.image" :alt="l.name" loading="lazy" decoding="async" />
-                <span v-else class="no-photo">sin foto</span>
-              </a>
-              <div class="info">
-                <p class="name">{{ l.name }}</p>
-                <p v-if="specsLine(l)" class="specs mono">{{ specsLine(l) }}</p>
-                <p class="meta">
-                  <strong class="price mono">{{ priceText(l) }}</strong>
-                  <span class="chip" :class="{ warn: !l.isActive }">{{ l.isActive ? "Activa" : "Borrador" }}</span>
-                  <span v-if="l.inTransit" class="chip">En camino</span>
-                  <span class="chip fb" :class="statusOf(l)">{{ STATUS_BADGE[statusOf(l)] }}</span>
-                  <span class="photos">{{ l.photos }} fotos</span>
-                </p>
-              </div>
-              <div class="row-actions">
-                <button v-if="canQueue(l)" type="button" class="mini" :disabled="busy" @click="queueOne(l)">
-                  {{ statusOf(l) === "failed" ? "Reintentar" : "Encolar" }}
-                </button>
-                <button
-                  v-if="pubOf(l)"
-                  type="button"
-                  class="mini"
-                  :class="{ active: editing === pubOf(l)!.itemId }"
-                  @click="toggleEdit(pubOf(l)!.itemId)"
-                >
-                  {{ editing === pubOf(l)!.itemId ? "Cerrar" : "Editar" }}
-                </button>
-              </div>
-            </li>
-            <li v-if="pubOf(l) && statusOf(l) === 'failed' && pubOf(l)!.facebookError && editing !== pubOf(l)!.itemId" class="err-line">
-              {{ shortError(pubOf(l)!.facebookError) }}
-            </li>
-            <li v-if="pubOf(l) && editing === pubOf(l)!.itemId" class="edit-row">
-              <FacebookJobEditor :client="client" :item-id="pubOf(l)!.itemId" @close="editing = null" @changed="onEdited" />
-            </li>
+        <div class="columns">
+          <!-- Izquierda: la tienda -->
+          <section class="col">
+            <h3 class="label">En la tienda · {{ listedCount }}</h3>
+            <template v-for="group in [{ title: 'En stock', list: inStock }, { title: 'Preventa', list: preorder }]" :key="group.title">
+              <p v-if="group.list.length" class="sublabel">{{ group.title }} · {{ group.list.length }}</p>
+              <ul v-if="group.list.length">
+                <li v-for="l in group.list" :key="l.productId" class="laptop">
+                  <a :href="storeUrl(l)" target="_blank" rel="noopener" class="thumb" title="Abrir en la tienda">
+                    <img v-if="l.image" :src="l.image" :alt="l.name" loading="lazy" decoding="async" />
+                    <span v-else class="no-photo">sin foto</span>
+                  </a>
+                  <div class="info">
+                    <p class="name">{{ l.name }}</p>
+                    <p v-if="specsLine(l)" class="specs mono">{{ specsLine(l) }}</p>
+                    <p class="meta">
+                      <strong class="price mono">{{ priceText(l) }}</strong>
+                      <span class="chip fb" :class="statusOf(l)">{{ STATUS_BADGE[statusOf(l)] }}</span>
+                    </p>
+                  </div>
+                  <div class="row-actions">
+                    <button v-if="canQueue(l)" type="button" class="mini" :disabled="busy" @click="queueOne(l)">
+                      {{ statusOf(l) === "failed" ? "Reintentar" : "Encolar" }}
+                    </button>
+                  </div>
+                </li>
+              </ul>
             </template>
-          </ul>
-        </section>
+            <p v-if="!catalogLoading && listedCount === 0 && !catalogError" class="empty">No hay laptops en stock ni en preventa.</p>
+          </section>
 
-        <section v-if="orphans.length" class="group">
-          <h3 class="label">Otras publicaciones (ya no están en la tienda) · {{ orphans.length }}</h3>
-          <ul>
-            <template v-for="p in orphans" :key="p.itemId">
-            <li class="item">
-              <span class="item-title">
-                {{ p.title ?? p.itemId }}
-                <span class="chip fb" :class="p.facebookStatus">{{ STATUS_BADGE[p.facebookStatus] }}</span>
-              </span>
+          <!-- Derecha: la cola de publicación -->
+          <section class="col">
+            <div class="col-head">
+              <h3 class="label">Cola de publicación · {{ queue.length }}</h3>
               <button
-                v-if="p.facebookStatus === 'none' || p.facebookStatus === 'skipped' || p.facebookStatus === 'failed'"
+                v-if="count('failed') > 0"
                 type="button"
-                class="mini"
+                class="mini danger"
                 :disabled="busy"
-                @click="queueOrphan(p.itemId)"
+                @click="clearFailed"
               >
-                {{ p.facebookStatus === "failed" ? "Reintentar" : "Encolar" }}
+                Quitar fallidas ({{ count("failed") }})
               </button>
-              <button type="button" class="mini" @click="toggleEdit(p.itemId)">
-                {{ editing === p.itemId ? "Cerrar" : "Editar" }}
-              </button>
-            </li>
-            <li v-if="editing === p.itemId" class="edit-row">
-              <FacebookJobEditor :client="client" :item-id="p.itemId" @close="editing = null" @changed="onEdited" />
-            </li>
-            </template>
-          </ul>
-        </section>
+            </div>
+            <p v-if="queue.length === 0" class="empty">La cola está vacía. Encola laptops desde la columna de la izquierda.</p>
+            <ul v-else>
+              <template v-for="p in queue" :key="p.itemId">
+                <li class="laptop">
+                  <span class="thumb">
+                    <img v-if="laptopOf(p)?.image" :src="laptopOf(p)!.image!" :alt="p.title ?? ''" loading="lazy" decoding="async" />
+                    <span v-else class="no-photo">{{ laptopOf(p) ? "sin foto" : "no está en la tienda" }}</span>
+                  </span>
+                  <div class="info">
+                    <p class="name">{{ laptopOf(p)?.name ?? p.title ?? p.itemId }}</p>
+                    <p class="meta">
+                      <strong v-if="laptopOf(p)" class="price mono">{{ priceText(laptopOf(p)!) }}</strong>
+                      <span class="chip fb" :class="p.facebookStatus">{{ STATUS_BADGE[p.facebookStatus] }}</span>
+                      <span v-if="p.facebookCustom" class="chip">Editado</span>
+                    </p>
+                    <p v-if="p.facebookStatus === 'failed' && p.facebookError" class="err-text">{{ shortError(p.facebookError) }}</p>
+                  </div>
+                  <div class="row-actions">
+                    <button v-if="p.facebookStatus === 'failed'" type="button" class="mini" :disabled="busy" @click="queueOrphan(p.itemId)">
+                      Reintentar
+                    </button>
+                    <button type="button" class="mini" :class="{ active: editing === p.itemId }" @click="toggleEdit(p.itemId)">
+                      {{ editing === p.itemId ? "Cerrar" : "Editar" }}
+                    </button>
+                    <button type="button" class="mini danger" :disabled="busy" title="Sacar de la cola (no borra la laptop de la tienda)" @click="removeFromQueue(p)">
+                      Quitar
+                    </button>
+                  </div>
+                </li>
+                <li v-if="editing === p.itemId" class="edit-row">
+                  <FacebookJobEditor :client="client" :item-id="p.itemId" @close="editing = null" @changed="onEdited" />
+                </li>
+              </template>
+            </ul>
+          </section>
+        </div>
       </div>
     </div>
   </div>
@@ -431,8 +452,8 @@ const queueAllPending = () =>
 .dialog {
   display: flex;
   flex-direction: column;
-  width: min(700px, 100%);
-  max-height: min(86vh, 760px);
+  width: min(1180px, 100%);
+  max-height: min(90vh, 900px);
   background: var(--surface);
   border: 1px solid var(--rule-strong);
   border-radius: 12px;
@@ -814,5 +835,49 @@ code {
 .mini:hover:not(:disabled) {
   border-color: var(--link);
   color: var(--link);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+  margin-top: 14px;
+}
+@media (max-width: 860px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+.col {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 12px;
+}
+.col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.sublabel {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.err-text {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--bad, #f07850);
+}
+.mini.danger {
+  color: var(--bad, #f07850);
 }
 </style>
