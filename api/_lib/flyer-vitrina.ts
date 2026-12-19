@@ -1,5 +1,5 @@
 /**
- * Plantilla "Vitrina": fondo claro, todo junto y sin tarjetas. Arriba la marca
+ * Plantilla "Vitrina" (clara) y "Vitrina oscura": fondo claro u oscuro, todo junto y sin tarjetas. Arriba la marca
  * y el modelo en grande, la laptop al centro, las specs en una sola fila
  * separadas por líneas finas, dos etiquetas, el precio y el pie con la web y
  * el WhatsApp entre dos líneas. Sigue el estilo de los flyers de vitrina que
@@ -15,14 +15,21 @@ const WARRANTY_MONTHS = 6;
 const STORE_DOMAIN = "revolt-laptops.com";
 const WHATSAPP = "987 505 764";
 
-const V = {
-  ink: "#0B1511",
-  soft: "#3A4A43",
-  muted: "#6B7A73",
-  green: "#12B480",
-  deep: "#0A8F64",
-  rule: "rgba(11,21,17,0.22)",
+type Theme = { ink: string; soft: string; green: string; deep: string; rule: string; pillBg: string; pillShadow: string; base: string; markOpacity: number };
+
+/** Clara (por defecto) y oscura: la misma distribución, cambian solo los colores. */
+const THEMES: Record<"light" | "dark", Theme> = {
+  light: {
+    ink: "#0B1511", soft: "#3A4A43", green: "#12B480", deep: "#0A8F64", rule: "rgba(11,21,17,0.22)",
+    pillBg: "rgba(255,255,255,0.85)", pillShadow: "0 3px 10px rgba(11,21,17,0.12)", base: "#F3F7F5", markOpacity: 0.05,
+  },
+  dark: {
+    ink: "#F2FBF7", soft: "#B4C9BF", green: "#3EF0B0", deep: "#3EF0B0", rule: "rgba(242,251,247,0.28)",
+    pillBg: "rgba(2,20,14,0.75)", pillShadow: "0 0 18px rgba(18,180,128,0.35)", base: "#020A07", markOpacity: 0.07,
+  },
 };
+// Se fija al empezar cada flyer (el armado es sincrónico, no se pisa entre pedidos).
+let V: Theme = THEMES.light;
 
 const svgUrl = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
@@ -37,7 +44,8 @@ const ICONS: Record<string, string> = {
   whatsapp: '<path d="M24 5a19 19 0 0 0-16.3 28.8L5 43l9.5-2.6A19 19 0 1 0 24 5Z"/><path d="M17.5 15.5c.7-.7 1.8-.8 2.4 0l2.1 3.6c.4.7.2 1.5-.4 2l-1.4 1.2c1.4 2.8 3.5 4.9 6.3 6.3l1.2-1.4c.5-.6 1.3-.8 2-.4l3.6 2.1c.8.6.7 1.7 0 2.4l-1.6 1.6c-1.4 1.4-3.6 1.6-5.3.6-4.6-2.6-8.3-6.3-10.9-10.9-1-1.7-.8-3.9.6-5.3Z" fill="currentColor" stroke="none"/>',
 };
 
-function icon(name: keyof typeof ICONS, size: number, color = V.ink, stroke = 2.8) {
+function icon(name: keyof typeof ICONS, size: number, color?: string, stroke = 2.8) {
+  color ??= V.ink;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="${size}" height="${size}" color="${color}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
   return h("img", { src: svgUrl(svg), width: size, height: size });
 }
@@ -47,28 +55,33 @@ function icon(name: keyof typeof ICONS, size: number, color = V.ink, stroke = 2.
  * costados y un piso brillante. Es SVG con desenfoques: lo pasa a JPG sharp
  * (librsvg) en flyer-render.ts, porque Satori ignora los filtros.
  */
-export function vitrinaBackgroundSvg() {
+export function vitrinaBackgroundSvg(dark = false) {
+  const c = dark
+    ? { top: "#06231A", mid: "#031710", bottom: "#000604", center: "#0E5E44", centerOp: 0.45, panel: "#062A1F", panelEdge: "#0B3A2B",
+        beamOp: 0.75, floorA: "#020A07", floorB: "#000302", floorLine: "#3EF0B0", floorLineOp: 0.18, shadow: "#000000", shadowOp: 0.6 }
+    : { top: "#FFFFFF", mid: "#EEF3F1", bottom: "#DCE5E1", center: "#FFFFFF", centerOp: 0.85, panel: "#FFFFFF", panelEdge: "#E4ECE8",
+        beamOp: 0.55, floorA: "#FFFFFF", floorB: "#E3EAE7", floorLine: "#FFFFFF", floorLineOp: 0.8, shadow: "#0B1511", shadowOp: 0.1 };
   const beam = (points: string, opacity: number) => `<polygon points="${points}" fill="url(#beam)" opacity="${opacity}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">
   <defs>
     <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="0.55" stop-color="#EEF3F1"/>
-      <stop offset="1" stop-color="#DCE5E1"/>
+      <stop offset="0" stop-color="${c.top}"/>
+      <stop offset="0.55" stop-color="${c.mid}"/>
+      <stop offset="1" stop-color="${c.bottom}"/>
     </linearGradient>
     <radialGradient id="center" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0" stop-color="${c.center}" stop-opacity="1"/>
+      <stop offset="1" stop-color="${c.center}" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#12B480" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#12B480" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#12B480" stop-opacity="${c.beamOp}"/>
       <stop offset="1" stop-color="#12B480" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.75"/>
-      <stop offset="1" stop-color="#E3EAE7" stop-opacity="0.9"/>
+      <stop offset="0" stop-color="${c.floorA}" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="${c.floorA}" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="${c.floorB}" stop-opacity="0.9"/>
     </linearGradient>
     <filter id="soft"><feGaussianBlur stdDeviation="10"/></filter>
     <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter>
@@ -76,11 +89,11 @@ export function vitrinaBackgroundSvg() {
   <rect width="${SIZE}" height="${SIZE}" fill="url(#base)"/>
 
   <!-- Paneles en perspectiva, como una sala de exhibición -->
-  <g fill="#FFFFFF" opacity="0.9">
+  <g fill="${c.panel}" opacity="0.9">
     <polygon points="0,140 300,330 300,720 0,860"/>
     <polygon points="1080,140 780,330 780,720 1080,860"/>
   </g>
-  <g fill="#E4ECE8" opacity="0.7">
+  <g fill="${c.panelEdge}" opacity="0.7">
     <polygon points="0,140 300,330 300,350 0,175"/>
     <polygon points="1080,140 780,330 780,350 1080,175"/>
   </g>
@@ -101,14 +114,14 @@ export function vitrinaBackgroundSvg() {
     <path d="M1100 70 L805 820"/>
   </g>
 
-  <ellipse cx="540" cy="520" rx="460" ry="360" fill="url(#center)" opacity="0.85"/>
+  <ellipse cx="540" cy="520" rx="460" ry="360" fill="url(#center)" opacity="${c.centerOp}"/>
 
   <!-- Piso brillante con reflejo -->
   <rect x="0" y="700" width="${SIZE}" height="${SIZE - 700}" fill="url(#floor)"/>
-  <g stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="2">
+  <g stroke="${c.floorLine}" stroke-opacity="${c.floorLineOp}" stroke-width="2">
     <path d="M540 700 L-200 ${SIZE}"/><path d="M540 700 L120 ${SIZE}"/><path d="M540 700 L960 ${SIZE}"/><path d="M540 700 L1280 ${SIZE}"/>
   </g>
-  <ellipse cx="540" cy="752" rx="380" ry="22" fill="#0B1511" opacity="0.10" filter="url(#soft)"/>
+  <ellipse cx="540" cy="752" rx="380" ry="22" fill="${c.shadow}" opacity="${c.shadowOp}" filter="url(#soft)"/>
 </svg>`;
 }
 
@@ -180,8 +193,8 @@ function pill(text: string) {
       padding: "9px 30px",
       borderRadius: 14,
       border: `3px solid ${V.green}`,
-      backgroundColor: "rgba(255,255,255,0.85)",
-      boxShadow: "0 3px 10px rgba(11,21,17,0.12)",
+      backgroundColor: V.pillBg,
+      boxShadow: V.pillShadow,
       fontSize: 25,
       fontWeight: 700,
       letterSpacing: 4,
@@ -203,7 +216,15 @@ function priceNode(price: string) {
   );
 }
 
-export function vitrinaTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: FlyerImage, backdrop: FlyerImage, mark: FlyerImage): FlyerNode {
+export function vitrinaTemplate(
+  specs: FlyerSpecs,
+  laptop: FlyerImage,
+  logo: FlyerImage,
+  backdrop: FlyerImage,
+  mark: FlyerImage,
+  dark = false,
+): FlyerNode {
+  V = dark ? THEMES.dark : THEMES.light;
   const hasPrice = !!specs.price;
   // Sin precio, la laptop gana el espacio del precio.
   const L = hasPrice
@@ -243,10 +264,10 @@ export function vitrinaTemplate(specs: FlyerSpecs, laptop: FlyerImage, logo: Fly
   const hLine = div({ flexGrow: 1, height: 2, backgroundColor: V.rule });
 
   return div(
-    { position: "relative", width: SIZE, height: SIZE, backgroundColor: "#F3F7F5", fontFamily: "Archivo Narrow", color: V.ink },
+    { position: "relative", width: SIZE, height: SIZE, backgroundColor: V.base, fontFamily: "Archivo Narrow", color: V.ink },
     h("img", { src: backdrop.src, width: SIZE, height: SIZE, style: { position: "absolute", left: 0, top: 0 } }),
     // La "R" del logo, grande y apenas visible a la derecha (como el emblema de la referencia).
-    h("img", { src: mark.src, width: markW, height: markH, style: { position: "absolute", right: -70, top: 230, opacity: 0.05 } }),
+    h("img", { src: mark.src, width: markW, height: markH, style: { position: "absolute", right: -70, top: 230, opacity: V.markOpacity } }),
 
     // Marca y modelo, arriba a la izquierda.
     div(

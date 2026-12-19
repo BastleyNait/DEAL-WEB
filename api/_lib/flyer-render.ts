@@ -17,6 +17,7 @@ let cached: Promise<{
   mark: FlyerImage;
   backdrop: FlyerImage;
   backdropLight: FlyerImage;
+  backdropDark: FlyerImage;
   thinkpad: FlyerImage;
   gpuLogos: GpuLogos;
 }> | null = null;
@@ -44,6 +45,7 @@ function loadAssets() {
     };
     const backdrop = await sharp(Buffer.from(neonBackgroundSvg())).jpeg({ quality: 92 }).toBuffer();
     const backdropLight = await sharp(Buffer.from(vitrinaBackgroundSvg())).jpeg({ quality: 92 }).toBuffer();
+    const backdropDark = await sharp(Buffer.from(vitrinaBackgroundSvg(true))).jpeg({ quality: 92 }).toBuffer();
     return {
       fonts,
       logo: await image("logo-revolt.png"),
@@ -54,6 +56,7 @@ function loadAssets() {
       gpuLogos: { nvidia: await image("gpu-nvidia.png"), quadro: await image("gpu-nvidia-quadro.png") },
       backdrop: { src: toDataUrl(backdrop, "image/jpeg"), width: SIZE, height: SIZE },
       backdropLight: { src: toDataUrl(backdropLight, "image/jpeg"), width: SIZE, height: SIZE },
+      backdropDark: { src: toDataUrl(backdropDark, "image/jpeg"), width: SIZE, height: SIZE },
     };
   })();
   return cached;
@@ -112,7 +115,7 @@ async function prepareCutout(png: Uint8Array, adjust: FlyerSpecs["adjust"]): Pro
 /** El flyer en PNG: plantilla + specs + la laptop ya recortada (PNG con transparencia). */
 export async function renderFlyer(specs: FlyerSpecs, cutoutPng: Uint8Array): Promise<ImageResponse> {
   pngSize(cutoutPng);
-  const [{ fonts, logo, logoDark, mark, backdrop, backdropLight, thinkpad, gpuLogos }, laptop] = await Promise.all([
+  const [{ fonts, logo, logoDark, mark, backdrop, backdropLight, backdropDark, thinkpad, gpuLogos }, laptop] = await Promise.all([
     loadAssets(),
     prepareCutout(cutoutPng, specs.adjust),
   ]);
@@ -121,6 +124,8 @@ export async function renderFlyer(specs: FlyerSpecs, cutoutPng: Uint8Array): Pro
       ? flyerTemplate(specs, laptop, logo, thinkpad, gpuLogos)
       : specs.template === "vitrina"
         ? vitrinaTemplate(specs, laptop, logoDark, backdropLight, mark)
+        : specs.template === "vitrina-oscura"
+          ? vitrinaTemplate(specs, laptop, logo, backdropDark, mark, true)
         : neonTemplate(specs, laptop, logo, mark, backdrop, thinkpad, gpuLogos);
   // deno-lint-ignore no-explicit-any
   return new ImageResponse(tree as any, { width: SIZE, height: SIZE, fonts });

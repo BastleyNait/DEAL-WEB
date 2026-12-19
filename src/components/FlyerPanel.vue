@@ -218,6 +218,7 @@ const TEMPLATES: { id: FlyerTemplate; label: string }[] = [
   { id: "neon", label: "Neón" },
   { id: "clasica", label: "Clásica" },
   { id: "vitrina", label: "Vitrina" },
+  { id: "vitrina-oscura", label: "Vitrina oscura" },
 ];
 function setTemplate(t: FlyerTemplate) {
   draft.value.template = t;
