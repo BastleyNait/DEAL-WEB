@@ -139,9 +139,7 @@ async function silhouette(png: Buffer, W: number, H: number, m: number, rgb: [nu
 
 /**
  * En todas las plantillas, para que la laptop no se vea "recortada y pegada":
- * - alrededor: una sombra proyectada suave (separa la tapa del fondo) y, en
- *   los fondos oscuros, un resplandor verde tenue detrás, como si la luz de
- *   los haces la envolviera;
+ * - detrás: una sombra sutil y muy difusa que despega la tapa del fondo;
  * - debajo: sombra ancha, sombra de contacto y un reflejo que se apaga.
  * Devuelve una imagen con márgenes: `padX`/`padTop` y `base` dicen dónde está
  * la laptop dentro de ella (ver placeLaptop).
@@ -185,20 +183,14 @@ async function stageLaptop(img: FlyerImage, dark: boolean): Promise<FlyerImage> 
     .png()
     .toBuffer();
 
-  // Sombra proyectada: la silueta en negro, corrida un poco hacia abajo.
-  const drop = await silhouette(tight, W, H, m, [0, 0, 0], dark ? 0.75 : 0.35, Math.max(3, W * 0.012));
-  const layers: sharp.OverlayOptions[] = [];
-  if (dark) {
-    // Resplandor verde detrás: la luz del fondo "envuelve" el borde de la tapa.
-    const glow = await silhouette(tight, W, H, m, [18, 180, 128], 0.45, Math.max(6, W * 0.03));
-    layers.push({ input: glow, left: 0, top: 0 });
-  }
-  layers.push(
-    { input: drop, left: 0, top: Math.round(H * 0.012) },
+  // Sombra trasera: la silueta en negro, muy difusa y tenue, centrada detrás.
+  const back = await silhouette(tight, W, H, m, [0, 0, 0], dark ? 0.55 : 0.22, Math.max(6, W * 0.035));
+  const layers: sharp.OverlayOptions[] = [
+    { input: back, left: 0, top: 0 },
     { input: shadows, left: 0, top: 0 },
     { input: reflection, left: m, top: m + H },
     { input: tight, left: m, top: m },
-  );
+  ];
 
   const out = await sharp({ create: { width: CW, height: CH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(layers)
