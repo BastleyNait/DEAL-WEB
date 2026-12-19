@@ -122,7 +122,6 @@ export function vitrinaBackgroundSvg(dark = false) {
   <g stroke="${c.floorLine}" stroke-opacity="${c.floorLineOp}" stroke-width="2">
     <path d="M540 700 L-200 ${SIZE}"/><path d="M540 700 L120 ${SIZE}"/><path d="M540 700 L960 ${SIZE}"/><path d="M540 700 L1280 ${SIZE}"/>
   </g>
-  <ellipse cx="540" cy="752" rx="380" ry="22" fill="${c.shadow}" opacity="${c.shadowOp}" filter="url(#soft)"/>
 </svg>`;
 }
 
@@ -272,9 +271,12 @@ export function vitrinaTemplate(
 
   const boxW = 900;
   const boxH = L.laptopBottom - L.laptopTop;
-  const k = Math.min(boxW / laptop.width, boxH / laptop.height);
+  // Si trae sombra y reflejo, se encaja por la laptop sola y lo de abajo cuelga bajo la base.
+  const baseH = laptop.base ?? laptop.height;
+  const k = Math.min(boxW / laptop.width, boxH / baseH);
   const lw = Math.round(laptop.width * k);
   const lh = Math.round(laptop.height * k);
+  const lBase = Math.round(baseH * k);
 
   const items = specItems(specs);
   const cellW = Math.floor((SIZE - 60 - (items.length - 1) * 2) / items.length);
@@ -317,7 +319,7 @@ export function vitrinaTemplate(
       src: laptop.src,
       width: lw,
       height: lh,
-      style: { position: "absolute", left: Math.round((SIZE - lw) / 2), top: L.laptopBottom - lh },
+      style: { position: "absolute", left: Math.round((SIZE - lw) / 2), top: L.laptopBottom - lBase },
     }),
 
     // Specs en una fila, separadas por líneas finas.

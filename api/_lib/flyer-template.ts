@@ -52,6 +52,8 @@ export interface FlyerImage {
   src: string;
   width: number;
   height: number;
+  /** Si la imagen trae sombra y reflejo debajo: alto de la laptop sola (la base está en esa fila). */
+  base?: number;
 }
 
 /** Logos de gráficas dedicadas (por ahora NVIDIA; las AMD siguen con el ícono). */
