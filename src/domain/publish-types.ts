@@ -9,6 +9,8 @@ export interface ResolvedListing {
   condition: string | null;
   images: string[];
   cpuMatch: string | null;
+  /** Frases de eBay que conviene leer antes de publicar. Los borradores viejos no lo traen. */
+  warnings?: string[];
 }
 
 export interface PublishResult {

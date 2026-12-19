@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import type { PublishClient, Purchase } from "../domain/publish-types";
 import { usePublish } from "../composables/usePublish";
+import { STORE_BASE_URL } from "../domain/listing-text";
 
 const props = defineProps<{
   client: PublishClient;
@@ -12,10 +13,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; published: []; purchasesChanged: [] }>();
 
-// El link a la tienda es un dato público de marketing, no un secreto — no
-// hace falta bajarlo del backend para mostrarlo en el mensaje de éxito.
-const STORE_BASE_URL = "https://revolt-laptops.com";
-
 const {
   step,
   errorMessage,
@@ -25,6 +22,9 @@ const {
   description,
   priceUsd,
   images,
+  warnings,
+  detail,
+  facebookDescription,
   queueForFacebook,
   canPublish,
   reset,
@@ -92,6 +92,25 @@ watch(
 
 function submitLink() {
   if (pastedUrl.value.trim()) resolveUrl(pastedUrl.value.trim());
+}
+
+// Texto de Facebook: se copia con un botón para pegarlo a mano en Marketplace.
+const copied = ref(false);
+async function copyFacebook() {
+  const text = `${title.value.trim()}\n\n${facebookDescription.value}`;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Sin permiso de portapapeles (http, navegador viejo): selección clásica.
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+  }
+  copied.value = true;
+  setTimeout(() => (copied.value = false), 1800);
 }
 
 function startOver() {
@@ -177,6 +196,13 @@ watch(step, (s) => {
 
         <!-- Paso 2: borrador editable -->
         <div v-else-if="step === 'draft' || step === 'publishing'" class="draft">
+          <div v-if="warnings.length" class="notice warn">
+            <p class="warn-title">Revisá esto en eBay antes de publicar:</p>
+            <ul>
+              <li v-for="w in warnings" :key="w">{{ w }}</li>
+            </ul>
+          </div>
+
           <p class="original label">
             original: {{ originalTitle }}
             <button
@@ -196,6 +222,25 @@ watch(step, (s) => {
 
           <label class="label" for="pub-desc">Descripción</label>
           <textarea id="pub-desc" v-model="description" rows="9"></textarea>
+
+          <label class="label" for="pub-detail">Detalle (opcional)</label>
+          <input
+            id="pub-detail"
+            v-model="detail"
+            type="text"
+            maxlength="160"
+            placeholder="Ej.: uno de los puertos USB-C no funciona"
+          />
+          <p class="hint">Sale como última línea de la lista: «- Detalle: …».</p>
+
+          <div class="fb-text">
+            <div class="fb-text-head">
+              <span class="label">Texto para Facebook</span>
+              <button type="button" class="ghost small" @click="copyFacebook">{{ copied ? "Copiado" : "Copiar" }}</button>
+            </div>
+            <textarea :value="`${title.trim()}\n\n${facebookDescription}`" rows="6" readonly></textarea>
+            <p class="hint">Solo dice los 6 meses de garantía. El link «Más fotos» se agrega al publicar.</p>
+          </div>
 
           <label class="label" for="pub-price">Precio de venta (USD)</label>
           <input id="pub-price" v-model.number="priceUsd" type="number" min="1" step="1" />
@@ -233,6 +278,14 @@ watch(step, (s) => {
           >
             Ver borrador en la tienda ↗
           </a>
+
+          <div class="fb-text">
+            <div class="fb-text-head">
+              <span class="label">Texto para Facebook</span>
+              <button type="button" class="ghost small" @click="copyFacebook">{{ copied ? "Copiado" : "Copiar" }}</button>
+            </div>
+            <textarea :value="`${title.trim()}\n\n${facebookDescription}`" rows="6" readonly></textarea>
+          </div>
         </div>
       </div>
 
@@ -442,6 +495,38 @@ textarea {
 }
 .notice.inline {
   margin-top: 14px;
+}
+.notice.warn {
+  margin-bottom: 14px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--warn);
+}
+.notice.warn ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.warn-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.fb-text {
+  margin-top: 16px;
+  text-align: left;
+}
+.fb-text-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fb-text-head .label {
+  margin: 0;
+}
+.fb-text textarea {
+  margin-top: 6px;
+  color: var(--ink-2);
 }
 
 .photos {
