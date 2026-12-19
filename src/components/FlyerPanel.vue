@@ -244,7 +244,7 @@ function fixBurned() {
   dirty.value = true;
 }
 
-// ---- Flyer como última foto en la tienda (y por lo tanto en Facebook) ----------
+// ---- Flyer como primera foto en la tienda (en Facebook va al final) ----------
 const coverBusy = ref(false);
 const coverProductId = ref("");
 const coverStale = computed(() => (selected.value ? coverIsStale(selected.value, draft.value) : false));
@@ -270,7 +270,7 @@ async function setCover() {
     const result = await props.client.setCover(selected.value.id, coverProductId.value || undefined);
     await reloadList();
     message.value =
-      `Listo: es la última foto de la laptop en revolt-laptops.com/laptops/${result.slug}; la primera sigue siendo una foto real. ` +
+      `Listo: es la primera foto de la laptop en revolt-laptops.com/laptops/${result.slug} (en Facebook va al final). ` +
       (result.facebookPosted
         ? "Ya estaba publicada en Facebook: ese aviso no cambia solo; las próximas publicaciones sí salen con el flyer al final."
         : "Facebook la va a usar cuando la publique.");
@@ -669,26 +669,26 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
             <section class="cover" :class="{ on: !!selected.coverUrl }">
               <template v-if="selected.coverUrl">
                 <p>
-                  <strong>✓ Está en las fotos de la tienda (al final)</strong>
+                  <strong>✓ Es la primera foto en la tienda</strong>
                   <span v-if="coverProductName"> · {{ coverProductName }}</span>
                 </p>
                 <p v-if="coverStale || dirty" class="stale">Cambiaste el flyer: en la tienda todavía está la versión anterior.</p>
                 <div class="actions">
                   <button
-                    v-if="coverStale || dirty"
                     type="button"
-                    class="primary"
+                    :class="coverStale || dirty ? 'primary' : 'ghost'"
                     :disabled="coverBusy || !previewUrl"
+                    title="Vuelve a armar el flyer y lo pone como primera foto en la tienda"
                     @click="setCover"
                   >
-                    {{ coverBusy ? "Subiendo…" : "Actualizar en la tienda" }}
+                    {{ coverBusy ? "Subiendo…" : coverStale || dirty ? "Actualizar en la tienda" : "Volver a subir a la tienda" }}
                   </button>
                   <button type="button" class="ghost" :disabled="coverBusy" @click="removeCover">Quitar de la tienda</button>
                 </div>
               </template>
               <template v-else>
                 <p>
-                  <strong>Flyer al final</strong> · queda como última foto en la tienda, como resumen, y Facebook la usa al publicar. La primera foto debe ser real: la laptop prendida mostrando sus specs.
+                  <strong>Flyer primero</strong> · queda como primera foto en la tienda. En Facebook va al final, y la portada es la foto real de la que sale el flyer, con la insignia del cargador.
                 </p>
                 <label v-if="!selected.productId" class="cover-pick">
                   <span>¿De qué laptop de la tienda?</span>
