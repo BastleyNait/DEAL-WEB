@@ -52,8 +52,34 @@ export interface FlyerImage {
   src: string;
   width: number;
   height: number;
-  /** Si la imagen trae sombra y reflejo debajo: alto de la laptop sola (la base está en esa fila). */
+  /** Si la imagen trae sombra y reflejo debajo: fila donde está la base de la laptop. */
   base?: number;
+  /** Margen transparente a los lados y arriba (para el resplandor y la sombra proyectada). */
+  padX?: number;
+  padTop?: number;
+}
+
+/**
+ * Dónde va la laptop dentro de una caja: la laptop sola (sin márgenes ni
+ * sombra) se encaja en la caja, centrada, con la base en el borde de abajo.
+ * Lo que trae alrededor (resplandor, sombra, reflejo) desborda la caja.
+ */
+export function placeLaptop(img: FlyerImage, box: { left: number; top: number; width: number; height: number }) {
+  const padX = img.padX ?? 0;
+  const padTop = img.padTop ?? 0;
+  const base = img.base ?? img.height;
+  const coreW = img.width - 2 * padX;
+  const coreH = base - padTop;
+  const k = Math.min(box.width / coreW, box.height / coreH);
+  return {
+    width: Math.round(img.width * k),
+    height: Math.round(img.height * k),
+    left: box.left + Math.round((box.width - coreW * k) / 2 - padX * k),
+    top: box.top + box.height - Math.round(base * k),
+    /** Ancho de la laptop sola, ya escalada. */
+    coreWidth: Math.round(coreW * k),
+    coreLeft: box.left + Math.round((box.width - coreW * k) / 2),
+  };
 }
 
 /** Logos de gráficas dedicadas (por ahora NVIDIA; las AMD siguen con el ícono). */
@@ -252,20 +278,8 @@ export function modelSize(model: string) {
 /** Caja donde cabe la laptop, a la izquierda, bajo el título. */
 const LAPTOP_BOX = { left: 28, top: 380, width: 600, height: 480 };
 
-function fit(img: FlyerImage) {
-  // Con sombra y reflejo debajo: se encaja por la laptop sola y lo demás cuelga bajo el piso.
-  const baseH = img.base ?? img.height;
-  const scale = Math.min(LAPTOP_BOX.width / img.width, LAPTOP_BOX.height / baseH);
-  const width = Math.round(img.width * scale);
-  const height = Math.round(img.height * scale);
-  return {
-    width,
-    height,
-    left: LAPTOP_BOX.left + Math.round((LAPTOP_BOX.width - width) / 2),
-    // Apoyada sobre el "piso": pegada al borde de abajo de la caja.
-    top: LAPTOP_BOX.top + LAPTOP_BOX.height - Math.round(baseH * scale),
-  };
-}
+// Apoyada sobre el "piso": pegada al borde de abajo de la caja.
+const fit = (img: FlyerImage) => placeLaptop(img, LAPTOP_BOX);
 
 /**
  * "Lenovo ThinkPad" -> { before: "Lenovo", after: "" }: dónde va el logo de
@@ -339,9 +353,9 @@ export function flyerTemplate(
     }),
     div({
       position: "absolute",
-      left: pos.left + pos.width * 0.06,
+      left: pos.coreLeft + pos.coreWidth * 0.06,
       top: floorY - 26,
-      width: pos.width * 0.88,
+      width: pos.coreWidth * 0.88,
       height: 52,
       borderRadius: "50%",
       backgroundImage: "radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,0.85), rgba(0,0,0,0) 100%)",

@@ -121,11 +121,30 @@ async function prepareCutout(png: Uint8Array, adjust: FlyerSpecs["adjust"]): Pro
   return { src: toDataUrl(out.data, "image/png"), width: out.info.width, height: out.info.height };
 }
 
+/** La silueta de la laptop en un color, desenfocada, con opacidad `op`. */
+async function silhouette(png: Buffer, W: number, H: number, m: number, rgb: [number, number, number], op: number, sigma: number) {
+  const { data } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = rgb[0];
+    data[i + 1] = rgb[1];
+    data[i + 2] = rgb[2];
+    data[i + 3] = Math.round(data[i + 3] * op);
+  }
+  return sharp(data, { raw: { width: W, height: H, channels: 4 } })
+    .extend({ top: m, bottom: m, left: m, right: m, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .blur(sigma)
+    .png()
+    .toBuffer();
+}
+
 /**
- * En todas las plantillas: apoya la laptop en el piso para que no se vea "pegada".
- * Debajo de la base van una sombra suave y ancha, una sombra de contacto
- * delgada y más oscura, y un reflejo tenue que se desvanece. La imagen
- * devuelta es más alta que la laptop; `base` dice dónde termina la laptop.
+ * En todas las plantillas, para que la laptop no se vea "recortada y pegada":
+ * - alrededor: una sombra proyectada suave (separa la tapa del fondo) y, en
+ *   los fondos oscuros, un resplandor verde tenue detrás, como si la luz de
+ *   los haces la envolviera;
+ * - debajo: sombra ancha, sombra de contacto y un reflejo que se apaga.
+ * Devuelve una imagen con márgenes: `padX`/`padTop` y `base` dicen dónde está
+ * la laptop dentro de ella (ver placeLaptop).
  */
 async function stageLaptop(img: FlyerImage, dark: boolean): Promise<FlyerImage> {
   const raw = Buffer.from(img.src.slice(img.src.indexOf(",") + 1), "base64");
@@ -133,18 +152,20 @@ async function stageLaptop(img: FlyerImage, dark: boolean): Promise<FlyerImage> 
   const { data: tight, info } = await sharp(raw).trim({ threshold: 1 }).png().toBuffer({ resolveWithObject: true });
   const W = info.width;
   const H = info.height;
+  const m = Math.round(Math.max(W, H) * 0.08); // margen para que el desenfoque no se corte
   const pad = Math.round(H * 0.16);
-  const total = H + pad;
+  const CW = W + 2 * m;
+  const CH = m + H + pad;
 
   const shadowOp = dark ? 1 : 0.8;
   const contactOp = 1;
-  const shadows = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${total}">
+  const shadows = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CW}" height="${CH}">
     <defs>
       <filter id="b1" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="${Math.round(H * 0.03)}"/></filter>
       <filter id="b2" x="-20%" y="-300%" width="140%" height="700%"><feGaussianBlur stdDeviation="${Math.max(2, Math.round(H * 0.008))}"/></filter>
     </defs>
-    <ellipse cx="${W / 2}" cy="${H - H * 0.005}" rx="${W * 0.52}" ry="${H * 0.06}" fill="#000" opacity="${shadowOp}" filter="url(#b1)"/>
-    <ellipse cx="${W / 2}" cy="${H - H * 0.003}" rx="${W * 0.47}" ry="${H * 0.016}" fill="#000" opacity="${contactOp}" filter="url(#b2)"/>
+    <ellipse cx="${CW / 2}" cy="${m + H - H * 0.005}" rx="${W * 0.52}" ry="${H * 0.06}" fill="#000" opacity="${shadowOp}" filter="url(#b1)"/>
+    <ellipse cx="${CW / 2}" cy="${m + H - H * 0.003}" rx="${W * 0.47}" ry="${H * 0.016}" fill="#000" opacity="${contactOp}" filter="url(#b2)"/>
   </svg>`);
 
   // Reflejo: la laptop de cabeza, solo una franja, apagándose hacia abajo.
@@ -164,15 +185,26 @@ async function stageLaptop(img: FlyerImage, dark: boolean): Promise<FlyerImage> 
     .png()
     .toBuffer();
 
-  const out = await sharp({ create: { width: W, height: total, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-    .composite([
-      { input: shadows, left: 0, top: 0 },
-      { input: reflection, left: 0, top: H },
-      { input: tight, left: 0, top: 0 },
-    ])
+  // Sombra proyectada: la silueta en negro, corrida un poco hacia abajo.
+  const drop = await silhouette(tight, W, H, m, [0, 0, 0], dark ? 0.75 : 0.35, Math.max(3, W * 0.012));
+  const layers: sharp.OverlayOptions[] = [];
+  if (dark) {
+    // Resplandor verde detrás: la luz del fondo "envuelve" el borde de la tapa.
+    const glow = await silhouette(tight, W, H, m, [18, 180, 128], 0.45, Math.max(6, W * 0.03));
+    layers.push({ input: glow, left: 0, top: 0 });
+  }
+  layers.push(
+    { input: drop, left: 0, top: Math.round(H * 0.012) },
+    { input: shadows, left: 0, top: 0 },
+    { input: reflection, left: m, top: m + H },
+    { input: tight, left: m, top: m },
+  );
+
+  const out = await sharp({ create: { width: CW, height: CH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(layers)
     .png({ compressionLevel: 6 })
     .toBuffer();
-  return { src: toDataUrl(out, "image/png"), width: W, height: total, base: H };
+  return { src: toDataUrl(out, "image/png"), width: CW, height: CH, base: m + H, padX: m, padTop: m };
 }
 
 /** El flyer en PNG: plantilla + specs + la laptop ya recortada (PNG con transparencia). */

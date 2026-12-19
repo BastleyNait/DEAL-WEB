@@ -17,6 +17,7 @@ import {
   type FlyerNode,
   type FlyerSpecs,
   type GpuLogos,
+  placeLaptop,
 } from "./flyer-template.ts";
 
 const N = {
@@ -380,14 +381,7 @@ export function neonTemplate(
   ];
   const z = sizing(rows.length);
 
-  // Con sombra y reflejo debajo: se encaja por la laptop sola y lo demás cuelga bajo el piso.
-  const baseH = laptop.base ?? laptop.height;
-  const scale = Math.min(LAPTOP_BOX.width / laptop.width, LAPTOP_BOX.height / baseH);
-  const lw = Math.round(laptop.width * scale);
-  const lh = Math.round(laptop.height * scale);
-  const floorY = LAPTOP_BOX.top + LAPTOP_BOX.height;
-  const lx = LAPTOP_BOX.left + Math.round((LAPTOP_BOX.width - lw) / 2);
-  const ly = floorY - Math.round(baseH * scale);
+  const { width: lw, height: lh, left: lx, top: ly } = placeLaptop(laptop, LAPTOP_BOX);
 
   const title = `${specs.brand} ${specs.model}`;
   const tSize = titleSize(title);

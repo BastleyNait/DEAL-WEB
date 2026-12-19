@@ -8,7 +8,7 @@
  * Igual que las otras: solo se afirma lo que se sabe del equipo (cargador y
  * Office solo si se marcan; si un dato falta, no sale).
  */
-import { div, h, SIZE, type FlyerImage, type FlyerNode, type FlyerSpecs } from "./flyer-template.ts";
+import { div, h, placeLaptop, SIZE, type FlyerImage, type FlyerNode, type FlyerSpecs } from "./flyer-template.ts";
 
 /** Tiene que coincidir con WARRANTY_MONTHS de REVOLT-LAP (src/lib/config/site.ts). */
 const WARRANTY_MONTHS = 6;
@@ -270,13 +270,7 @@ export function vitrinaTemplate(
   const modelSize = fit(model, titleW, 100, 0.52);
 
   const boxW = 900;
-  const boxH = L.laptopBottom - L.laptopTop;
-  // Si trae sombra y reflejo, se encaja por la laptop sola y lo de abajo cuelga bajo la base.
-  const baseH = laptop.base ?? laptop.height;
-  const k = Math.min(boxW / laptop.width, boxH / baseH);
-  const lw = Math.round(laptop.width * k);
-  const lh = Math.round(laptop.height * k);
-  const lBase = Math.round(baseH * k);
+  const lp = placeLaptop(laptop, { left: (SIZE - boxW) / 2, top: L.laptopTop, width: boxW, height: L.laptopBottom - L.laptopTop });
 
   const items = specItems(specs);
   const cellW = Math.floor((SIZE - 60 - (items.length - 1) * 2) / items.length);
@@ -317,9 +311,9 @@ export function vitrinaTemplate(
     // Laptop al centro, apoyada en el piso.
     h("img", {
       src: laptop.src,
-      width: lw,
-      height: lh,
-      style: { position: "absolute", left: Math.round((SIZE - lw) / 2), top: L.laptopBottom - lBase },
+      width: lp.width,
+      height: lp.height,
+      style: { position: "absolute", left: lp.left, top: lp.top },
     }),
 
     // Specs en una fila, separadas por líneas finas.
