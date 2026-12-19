@@ -1,6 +1,5 @@
 /**
- * La versión de Facebook del texto de la tienda: sin la nota de descuento ni
- * el control de calidad. Es la misma regla que facebookDescription de
+ * La versión de Facebook del texto de la tienda: sin el control de calidad. Es la misma regla que facebookDescription de
  * DEAL-HUNTER (supabase/functions/_shared/domain/sale-copy.ts): acá se aplica
  * en vivo mientras se edita el texto en el modal Publicar.
  */

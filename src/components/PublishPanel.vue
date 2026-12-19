@@ -38,7 +38,7 @@ const {
 const pastedUrl = ref(props.prefilledUrl ?? "");
 
 // Dos versiones del texto: la de la tienda se edita y se guarda; la de
-// Facebook sale de ella (sin la nota de descuento ni el control de calidad).
+// Facebook sale de ella (sin el control de calidad).
 const facebookText = computed(() => facebookFromStore(description.value));
 const copied = ref(false);
 async function copyFacebook() {
@@ -229,7 +229,7 @@ watch(step, (s) => {
             <button type="button" class="link-btn" @click="copyFacebook">{{ copied ? "Copiado ✓" : "Copiar" }}</button>
           </div>
           <textarea id="pub-desc-fb" :value="facebookText" rows="11" readonly></textarea>
-          <p class="hint">Sin la nota de descuento ni el control de calidad. Se edita cambiando el de la tienda.</p>
+          <p class="hint">Sin el control de calidad. Se edita cambiando el de la tienda.</p>
 
           <label class="label" for="pub-price">Precio de venta (USD)</label>
           <input id="pub-price" v-model.number="priceUsd" type="number" min="1" step="1" />

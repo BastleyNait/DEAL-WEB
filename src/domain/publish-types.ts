@@ -6,7 +6,7 @@ export interface ResolvedListing {
   suggestedTitle: string;
   /** Texto para la ficha de la tienda (es el que se guarda). */
   suggestedDescription: string;
-  /** El mismo texto para Facebook (sin nota de descuento ni control de calidad). */
+  /** El mismo texto para Facebook (sin el control de calidad). */
   facebookDescription?: string;
   /** Frases de riesgo encontradas en eBay ("*READ", "missing"…), para revisarlas antes de publicar. */
   warnings?: RiskWarning[];
