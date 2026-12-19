@@ -24,8 +24,8 @@ const THEMES: Record<"light" | "dark", Theme> = {
     pillBg: "rgba(255,255,255,0.85)", pillShadow: "0 3px 10px rgba(11,21,17,0.12)", base: "#F3F7F5", markOpacity: 0.05,
   },
   dark: {
-    ink: "#F2FBF7", soft: "#B4C9BF", green: "#3EF0B0", deep: "#3EF0B0", rule: "rgba(242,251,247,0.28)",
-    pillBg: "rgba(2,20,14,0.75)", pillShadow: "0 0 18px rgba(18,180,128,0.35)", base: "#020A07", markOpacity: 0.07,
+    ink: "#F4F6F5", soft: "#B9C2BE", green: "#3EF0B0", deep: "#3EF0B0", rule: "rgba(242,251,247,0.28)",
+    pillBg: "rgba(0,0,0,0.7)", pillShadow: "0 0 12px rgba(18,180,128,0.25)", base: "#050606", markOpacity: 0.05,
   },
 };
 // Se fija al empezar cada flyer (el armado es sincrónico, no se pisa entre pedidos).
@@ -57,8 +57,9 @@ function icon(name: keyof typeof ICONS, size: number, color?: string, stroke = 2
  */
 export function vitrinaBackgroundSvg(dark = false) {
   const c = dark
-    ? { top: "#06231A", mid: "#031710", bottom: "#000604", center: "#0E5E44", centerOp: 0.45, panel: "#062A1F", panelEdge: "#0B3A2B",
-        beamOp: 0.75, floorA: "#020A07", floorB: "#000302", floorLine: "#3EF0B0", floorLineOp: 0.18, shadow: "#000000", shadowOp: 0.6 }
+    ? // Predomina el negro: el verde queda solo en los haces finos, las etiquetas y el logo.
+      { top: "#0C0D0D", mid: "#070808", bottom: "#000000", center: "#2A2E2D", centerOp: 0.35, panel: "#121414", panelEdge: "#1B1E1E",
+        beamOp: 0.28, floorA: "#050606", floorB: "#000000", floorLine: "#FFFFFF", floorLineOp: 0.06, shadow: "#000000", shadowOp: 0.7 }
     : { top: "#FFFFFF", mid: "#EEF3F1", bottom: "#DCE5E1", center: "#FFFFFF", centerOp: 0.85, panel: "#FFFFFF", panelEdge: "#E4ECE8",
         beamOp: 0.55, floorA: "#FFFFFF", floorB: "#E3EAE7", floorLine: "#FFFFFF", floorLineOp: 0.8, shadow: "#0B1511", shadowOp: 0.1 };
   const beam = (points: string, opacity: number) => `<polygon points="${points}" fill="url(#beam)" opacity="${opacity}"/>`;
@@ -105,11 +106,11 @@ export function vitrinaBackgroundSvg(dark = false) {
     ${beam("-120,360 -40,360 120,900 40,900", 0.4)}
     ${beam("1120,360 1200,360 1040,900 960,900", 0.4)}
   </g>
-  <g filter="url(#glow)" stroke="#12B480" stroke-width="3" opacity="0.8">
+  <g filter="url(#glow)" stroke="#12B480" stroke-width="3" opacity="${dark ? 0.5 : 0.8}">
     <path d="M-20 70 L275 820"/>
     <path d="M1100 70 L805 820"/>
   </g>
-  <g stroke="#7FF0C8" stroke-width="1.4" opacity="0.9">
+  <g stroke="#7FF0C8" stroke-width="${dark ? 1 : 1.4}" opacity="${dark ? 0.7 : 0.9}">
     <path d="M-20 70 L275 820"/>
     <path d="M1100 70 L805 820"/>
   </g>
