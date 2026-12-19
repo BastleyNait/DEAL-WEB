@@ -243,10 +243,10 @@ const divider = (height: number) => div({ width: 1.5, height, backgroundColor: "
 
 function titleSize(text: string) {
   const n = text.length;
-  if (n <= 18) return 92;
-  if (n <= 24) return 80;
-  if (n <= 30) return 68;
-  return 58;
+  if (n <= 18) return 80;
+  if (n <= 24) return 70;
+  if (n <= 30) return 60;
+  return 52;
 }
 
 /**

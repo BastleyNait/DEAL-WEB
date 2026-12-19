@@ -28,8 +28,8 @@ const TEXT_FIELDS = [
   "screenDetail",
   "gpu",
   "gpuDetail",
-  "price",
 ] as const;
+// Los flyers ya no llevan precio (pedido del dueño): si viene, se ignora.
 
 function clean(raw: unknown): FlyerSpecs | null {
   if (!raw || typeof raw !== "object") return null;

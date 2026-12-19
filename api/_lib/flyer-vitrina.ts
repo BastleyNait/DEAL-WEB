@@ -236,7 +236,7 @@ export function vitrinaTemplate(
   const model = specs.model.toUpperCase();
   const titleW = 700;
   const brandSize = fit(brand, titleW, 64, 0.52);
-  const modelSize = fit(model, titleW, 150, 0.52);
+  const modelSize = fit(model, titleW, 118, 0.52);
 
   const boxW = 900;
   const boxH = L.laptopBottom - L.laptopTop;

@@ -9,7 +9,6 @@ import {
   type FlyerTemplate,
   flyerImageUrl,
   missingFields,
-  priceText,
   specsFromStore,
   type Flyer,
   type FlyerClient,
@@ -322,10 +321,6 @@ async function copyInstallCommand() {
   } catch {
     installMessage.value = installCommand;
   }
-}
-
-function useStorePrice() {
-  if (source.value) setField("price", priceText(source.value));
 }
 
 const missing = computed(() => missingFields(draft.value));
@@ -679,18 +674,6 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
                   placeholder="91"
                   @input="setBattery(($event.target as HTMLInputElement).value)"
                 />
-              </label>
-              <label>
-                <span>Precio en el flyer</span>
-                <span class="inline">
-                  <input
-                    type="text"
-                    :value="draft.price ?? ''"
-                    placeholder="(sin precio)"
-                    @input="setField('price', ($event.target as HTMLInputElement).value)"
-                  />
-                  <button v-if="source" type="button" class="mini" @click="useStorePrice">Usar el de la tienda</button>
-                </span>
               </label>
               <label class="check">
                 <input

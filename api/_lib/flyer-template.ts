@@ -241,10 +241,10 @@ function pill(text: string, iconName?: keyof typeof ICON_PATHS) {
 
 export function modelSize(model: string) {
   const n = model.length;
-  if (n <= 9) return 118;
-  if (n <= 12) return 100;
-  if (n <= 16) return 82;
-  return 68;
+  if (n <= 9) return 100;
+  if (n <= 12) return 86;
+  if (n <= 16) return 72;
+  return 60;
 }
 
 /** Caja donde cabe la laptop, a la izquierda, bajo el título. */
