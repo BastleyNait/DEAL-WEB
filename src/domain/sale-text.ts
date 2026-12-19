@@ -14,3 +14,20 @@ export function facebookFromStore(storeText: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/**
+ * Pone (o cambia, o saca si viene vacío) la línea "- Detalle: …" como última
+ * de la lista de specs. Sin lista, va antes del cierre.
+ */
+export function withDetail(text: string, detail: string): string {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n").filter((l) => !/^- Detalle:/i.test(l.trim()));
+  const value = detail.trim().replace(/\s+/g, " ");
+  if (!value) return lines.join("\n");
+  let last = -1;
+  lines.forEach((l, i) => {
+    if (/^- /.test(l.trim())) last = i;
+  });
+  const at = last >= 0 ? last + 1 : Math.max(lines.length - 1, 0);
+  lines.splice(at, 0, `- Detalle: ${value}`);
+  return lines.join("\n");
+}

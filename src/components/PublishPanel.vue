@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import type { PublishClient, Purchase } from "../domain/publish-types";
 import { usePublish } from "../composables/usePublish";
-import { facebookFromStore } from "../domain/sale-text";
+import { facebookFromStore, withDetail } from "../domain/sale-text";
 
 const props = defineProps<{
   client: PublishClient;
@@ -40,6 +40,16 @@ const pastedUrl = ref(props.prefilledUrl ?? "");
 // Dos versiones del texto: la de la tienda se edita y se guarda; la de
 // Facebook sale de ella (sin el control de calidad).
 const facebookText = computed(() => facebookFromStore(description.value));
+
+// "Detalle" opcional (un puerto que no funciona, una marca en la tapa…): sale
+// como última línea de la lista, en los dos textos.
+const detail = ref("");
+watch(detail, (value) => {
+  description.value = withDetail(description.value, value);
+});
+watch(originalTitle, () => {
+  detail.value = "";
+});
 const copied = ref(false);
 async function copyFacebook() {
   try {
@@ -224,12 +234,25 @@ watch(step, (s) => {
           <textarea id="pub-desc" v-model="description" rows="13"></textarea>
           <p class="hint">Es el que se guarda en la ficha. El de Facebook sale de este.</p>
 
+          <label class="label" for="pub-detail">Detalle (opcional)</label>
+          <input
+            id="pub-detail"
+            v-model="detail"
+            type="text"
+            maxlength="160"
+            placeholder="uno de los puertos USB-C no funciona"
+          />
+          <p class="hint">Si lo llenas, sale al final de la lista como «- Detalle: …».</p>
+
           <div class="fb-head">
             <label class="label" for="pub-desc-fb">Texto para Facebook Marketplace</label>
             <button type="button" class="link-btn" @click="copyFacebook">{{ copied ? "Copiado ✓" : "Copiar" }}</button>
           </div>
           <textarea id="pub-desc-fb" :value="facebookText" rows="11" readonly></textarea>
-          <p class="hint">Sin el control de calidad. Se edita cambiando el de la tienda.</p>
+          <p class="hint">
+            Se edita cambiando el de la tienda. Al publicarlo en Facebook se agrega al final «Más fotos:» con el link de
+            la ficha.
+          </p>
 
           <label class="label" for="pub-price">Precio de venta (USD)</label>
           <input id="pub-price" v-model.number="priceUsd" type="number" min="1" step="1" />
