@@ -1,5 +1,6 @@
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type { PublishClient, PublishResult, ResolvedListing } from "../domain/publish-types";
+import { STORE_BASE_URL, applyDetail, facebookText } from "../domain/listing-text";
 
 export type PublishStep = "idle" | "resolving" | "draft" | "publishing" | "done" | "error";
 
@@ -26,12 +27,24 @@ export function usePublish(client: PublishClient) {
   const description = ref("");
   const priceUsd = ref(0);
   const images = reactive<DraftImage[]>([]);
+  /** Frases de eBay a revisar ("*READ", "cracked"…): se muestran arriba, no bloquean. */
+  const warnings = ref<string[]>([]);
+  /** Algo puntual de esta unidad ("uno de los puertos USB-C no funciona"). Sale como "- Detalle: …". */
+  const detail = ref("");
+  watch(detail, (value) => {
+    if (description.value) description.value = applyDetail(description.value, value);
+  });
   // true por defecto: el objetivo declarado del sistema es terminar
   // publicando también en Facebook. El worker local lo toma de la cola
   // cuando corre; si nunca corre, esto no publica nada por sí solo.
   const queueForFacebook = ref(true);
 
   const selectedImageUrls = computed(() => images.filter((i) => i.selected).map((i) => i.url));
+  /** El texto para Facebook (sin la garantía con descuento), con el link de la ficha una vez publicada. */
+  const facebookDescription = computed(() =>
+    facebookText(description.value, result.value ? `${STORE_BASE_URL}/laptops/${result.value.slug}` : null),
+  );
+
   const canPublish = computed(
     () => step.value === "draft" && title.value.trim().length > 0 && priceUsd.value > 0 && selectedImageUrls.value.length > 0,
   );
@@ -47,6 +60,8 @@ export function usePublish(client: PublishClient) {
     description.value = "";
     priceUsd.value = 0;
     images.splice(0, images.length);
+    warnings.value = [];
+    detail.value = "";
     queueForFacebook.value = true;
   }
 
@@ -63,6 +78,7 @@ export function usePublish(client: PublishClient) {
       description.value = resolved.suggestedDescription;
       priceUsd.value = resolved.priceUsd ?? 0;
       images.push(...resolved.images.map((u) => ({ url: u, selected: true })));
+      warnings.value = resolved.warnings ?? [];
       step.value = "draft";
     } catch (err) {
       errorMessage.value = err instanceof Error ? err.message : String(err);
@@ -111,6 +127,9 @@ export function usePublish(client: PublishClient) {
     description,
     priceUsd,
     images,
+    warnings,
+    detail,
+    facebookDescription,
     queueForFacebook,
     selectedImageUrls,
     canPublish,
