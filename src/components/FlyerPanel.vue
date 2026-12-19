@@ -281,6 +281,68 @@ async function setCover() {
   }
 }
 
+// ---- Rehacer todos los flyers que están en la tienda ----------------------------
+// Para cuando cambia el recortador (p. ej. el escritorio en la pantalla): cada
+// flyer que está en la tienda se vuelve a recortar y, apenas queda listo, se
+// vuelve a armar y reemplaza su foto en la tienda (como "Actualizar en la
+// tienda"). Corre mientras el panel esté abierto; si se cierra, lo que quedó a
+// medias se puede terminar con "Actualizar en la tienda" en cada uno.
+const inStore = computed(() => flyers.value.filter((f) => !!f.coverProductId));
+const bulk = ref<{ total: number; waiting: string[]; done: number; failed: string[]; running: boolean } | null>(null);
+let bulkUploading = false;
+
+async function redoStoreFlyers() {
+  const list = inStore.value;
+  if (!list.length || bulk.value?.running) return;
+  const ok = confirm(
+    `Se van a volver a recortar los ${list.length} flyers que están en la tienda y se va a reemplazar su foto ahí ` +
+      "(las publicaciones de Facebook ya hechas no cambian). Necesita el recortador prendido. ¿Seguir?",
+  );
+  if (!ok) return;
+  bulk.value = { total: list.length, waiting: [], done: 0, failed: [], running: true };
+  for (const f of list) {
+    try {
+      await props.client.retry(f.id);
+      bulk.value.waiting.push(f.id);
+    } catch {
+      bulk.value.failed.push(titleOf(f));
+    }
+  }
+  await reloadList();
+  bulkStep();
+}
+
+/** Lo que ya se recortó, se sube a la tienda, de a uno. */
+async function bulkStep() {
+  const b = bulk.value;
+  if (!b?.running || bulkUploading) return;
+  bulkUploading = true;
+  try {
+    for (;;) {
+      const ready = flyers.value.find((f) => b.waiting.includes(f.id) && (f.status === "ready" || f.status === "failed"));
+      if (!ready) break;
+      b.waiting = b.waiting.filter((id) => id !== ready.id);
+      if (ready.status === "failed") {
+        b.failed.push(titleOf(ready));
+        continue;
+      }
+      try {
+        await props.client.setCover(ready.id, ready.coverProductId ?? undefined);
+        b.done++;
+      } catch {
+        b.failed.push(titleOf(ready));
+      }
+    }
+    if (!b.waiting.length) {
+      b.running = false;
+      await reloadList();
+    }
+  } finally {
+    bulkUploading = false;
+  }
+}
+watch(flyers, () => bulkStep());
+
 async function removeCover() {
   if (!selected.value) return;
   coverBusy.value = true;
@@ -441,6 +503,25 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
       <div class="body">
         <aside class="side">
           <button type="button" class="primary block" @click="startNew">+ Nuevo flyer</button>
+          <button
+            v-if="inStore.length"
+            type="button"
+            class="mini block redo"
+            :disabled="bulk?.running"
+            title="Vuelve a recortar todos los flyers que están en la tienda y reemplaza su foto ahí"
+            @click="redoStoreFlyers"
+          >
+            ↻ Rehacer los de la tienda ({{ inStore.length }})
+          </button>
+          <p v-if="bulk" class="hint redo-status" :class="{ ok: !bulk.running && !bulk.failed.length }">
+            {{
+              bulk.running
+                ? `Rehaciendo: ${bulk.done} de ${bulk.total} ya actualizados en la tienda` +
+                  (studio.online ? "…" : " · prende el recortador para que avance")
+                : `Listo: ${bulk.done} de ${bulk.total} actualizados en la tienda.`
+            }}
+            <template v-if="bulk.failed.length"> Fallaron: {{ bulk.failed.join(", ") }}.</template>
+          </p>
           <p v-if="listError" class="notice error">{{ listError }}</p>
           <ul class="flyers">
             <li v-for="f in flyers" :key="f.id">
@@ -1292,5 +1373,13 @@ code {
 .mini:disabled {
   opacity: 0.45;
   cursor: default;
+}
+.redo {
+  margin-top: 0.5rem;
+  width: 100%;
+}
+.redo-status {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
 }
 </style>
