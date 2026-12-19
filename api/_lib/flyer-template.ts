@@ -253,7 +253,9 @@ export function modelSize(model: string) {
 const LAPTOP_BOX = { left: 28, top: 380, width: 600, height: 480 };
 
 function fit(img: FlyerImage) {
-  const scale = Math.min(LAPTOP_BOX.width / img.width, LAPTOP_BOX.height / img.height);
+  // Con sombra y reflejo debajo: se encaja por la laptop sola y lo demás cuelga bajo el piso.
+  const baseH = img.base ?? img.height;
+  const scale = Math.min(LAPTOP_BOX.width / img.width, LAPTOP_BOX.height / baseH);
   const width = Math.round(img.width * scale);
   const height = Math.round(img.height * scale);
   return {
@@ -261,7 +263,7 @@ function fit(img: FlyerImage) {
     height,
     left: LAPTOP_BOX.left + Math.round((LAPTOP_BOX.width - width) / 2),
     // Apoyada sobre el "piso": pegada al borde de abajo de la caja.
-    top: LAPTOP_BOX.top + LAPTOP_BOX.height - height,
+    top: LAPTOP_BOX.top + LAPTOP_BOX.height - Math.round(baseH * scale),
   };
 }
 

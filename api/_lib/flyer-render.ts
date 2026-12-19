@@ -122,7 +122,7 @@ async function prepareCutout(png: Uint8Array, adjust: FlyerSpecs["adjust"]): Pro
 }
 
 /**
- * Para las Vitrina: apoya la laptop en el piso para que no se vea "pegada".
+ * En todas las plantillas: apoya la laptop en el piso para que no se vea "pegada".
  * Debajo de la base van una sombra suave y ancha, una sombra de contacto
  * delgada y más oscura, y un reflejo tenue que se desvanece. La imagen
  * devuelta es más alta que la laptop; `base` dice dónde termina la laptop.
@@ -136,21 +136,21 @@ async function stageLaptop(img: FlyerImage, dark: boolean): Promise<FlyerImage> 
   const pad = Math.round(H * 0.16);
   const total = H + pad;
 
-  const shadowOp = dark ? 0.85 : 0.55;
-  const contactOp = dark ? 0.9 : 0.75;
+  const shadowOp = dark ? 1 : 0.8;
+  const contactOp = 1;
   const shadows = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${total}">
     <defs>
       <filter id="b1" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="${Math.round(H * 0.03)}"/></filter>
       <filter id="b2" x="-20%" y="-300%" width="140%" height="700%"><feGaussianBlur stdDeviation="${Math.max(2, Math.round(H * 0.008))}"/></filter>
     </defs>
-    <ellipse cx="${W / 2}" cy="${H - H * 0.01}" rx="${W * 0.5}" ry="${H * 0.045}" fill="#000" opacity="${shadowOp}" filter="url(#b1)"/>
-    <ellipse cx="${W / 2}" cy="${H - H * 0.004}" rx="${W * 0.44}" ry="${H * 0.012}" fill="#000" opacity="${contactOp}" filter="url(#b2)"/>
+    <ellipse cx="${W / 2}" cy="${H - H * 0.005}" rx="${W * 0.52}" ry="${H * 0.06}" fill="#000" opacity="${shadowOp}" filter="url(#b1)"/>
+    <ellipse cx="${W / 2}" cy="${H - H * 0.003}" rx="${W * 0.47}" ry="${H * 0.016}" fill="#000" opacity="${contactOp}" filter="url(#b2)"/>
   </svg>`);
 
   // Reflejo: la laptop de cabeza, solo una franja, apagándose hacia abajo.
   const fade = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${pad}">
     <defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="${dark ? 0.22 : 0.16}"/>
+      <stop offset="0" stop-color="#fff" stop-opacity="${dark ? 0.34 : 0.26}"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </linearGradient></defs>
     <rect width="${W}" height="${pad}" fill="url(#f)"/>
@@ -178,10 +178,9 @@ async function stageLaptop(img: FlyerImage, dark: boolean): Promise<FlyerImage> 
 /** El flyer en PNG: plantilla + specs + la laptop ya recortada (PNG con transparencia). */
 export async function renderFlyer(specs: FlyerSpecs, cutoutPng: Uint8Array): Promise<ImageResponse> {
   pngSize(cutoutPng);
-  const vitrina = specs.template === "vitrina" || specs.template === "vitrina-oscura";
   const [{ fonts, logo, logoDark, mark, backdrop, backdropLight, backdropDark, brandLogos, thinkpad, gpuLogos }, laptop] = await Promise.all([
     loadAssets(),
-    prepareCutout(cutoutPng, specs.adjust).then((img) => (vitrina ? stageLaptop(img, specs.template === "vitrina-oscura") : img)),
+    prepareCutout(cutoutPng, specs.adjust).then((img) => stageLaptop(img, specs.template !== "vitrina")),
   ]);
   const tree =
     specs.template === "clasica"
