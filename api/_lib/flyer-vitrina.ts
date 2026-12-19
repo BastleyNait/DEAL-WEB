@@ -217,6 +217,32 @@ function priceNode(price: string) {
   );
 }
 
+/** Logos de fabricante para la línea de marca (HP en negro para fondo claro y en blanco para oscuro). */
+export interface BrandLogos {
+  lenovo: FlyerImage;
+  hpDark: FlyerImage;
+  hpLight: FlyerImage;
+}
+
+/**
+ * La línea de marca: "LENOVO THINKPAD" → [logo Lenovo] THINKPAD; "HP ZBOOK" →
+ * [logo HP] ZBOOK. Otras marcas, en texto.
+ */
+function brandLine(brand: string, size: number, logos: BrandLogos | undefined, dark: boolean): FlyerNode {
+  const m = /^(lenovo|hp)\b\s*(.*)$/i.exec(brand.trim());
+  const text = (t: string) => div({ fontSize: size, fontWeight: 700, letterSpacing: 1, lineHeight: 1, color: V.ink }, t.toUpperCase());
+  if (!m || !logos) return text(brand);
+  const isHp = m[1]!.toLowerCase() === "hp";
+  const img = isHp ? (dark ? logos.hpLight : logos.hpDark) : logos.lenovo;
+  // El recuadro de Lenovo un poco más alto que las mayúsculas; la marca de HP, más alta (es vertical).
+  const height = Math.round(size * (isHp ? 1.35 : 1.25));
+  return div(
+    { alignItems: "center", gap: Math.round(size * 0.3) },
+    h("img", { src: img.src, height, width: Math.round((img.width / img.height) * height) }),
+    m[2] ? text(m[2]) : null,
+  );
+}
+
 export function vitrinaTemplate(
   specs: FlyerSpecs,
   laptop: FlyerImage,
@@ -224,6 +250,7 @@ export function vitrinaTemplate(
   backdrop: FlyerImage,
   mark: FlyerImage,
   dark = false,
+  brandLogos?: BrandLogos,
 ): FlyerNode {
   V = dark ? THEMES.dark : THEMES.light;
   const hasPrice = !!specs.price;
@@ -273,7 +300,7 @@ export function vitrinaTemplate(
     // Marca y modelo, arriba a la izquierda.
     div(
       { position: "absolute", left: 56, top: 52, width: titleW, flexDirection: "column" },
-      div({ fontSize: brandSize, fontWeight: 700, letterSpacing: 1, lineHeight: 1, color: V.ink }, brand),
+      brandLine(specs.brand, brandSize, brandLogos, dark),
       div({ fontSize: modelSize, fontWeight: 700, fontStyle: "italic", letterSpacing: -1, lineHeight: 0.95, color: V.ink, marginTop: 4 }, model),
     ),
 

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { flyerTemplate, SIZE, type FlyerImage, type FlyerSpecs, type GpuLogos } from "./flyer-template.ts";
 import { neonBackgroundSvg, neonTemplate } from "./flyer-neon.ts";
-import { vitrinaBackgroundSvg, vitrinaTemplate } from "./flyer-vitrina.ts";
+import { vitrinaBackgroundSvg, vitrinaTemplate, type BrandLogos } from "./flyer-vitrina.ts";
 
 const asset = (name: string) => readFile(new URL(`../_assets/${name}`, import.meta.url));
 
@@ -18,6 +18,7 @@ let cached: Promise<{
   backdrop: FlyerImage;
   backdropLight: FlyerImage;
   backdropDark: FlyerImage;
+  brandLogos: BrandLogos;
   thinkpad: FlyerImage;
   gpuLogos: GpuLogos;
 }> | null = null;
@@ -51,6 +52,11 @@ function loadAssets() {
       logo: await image("logo-revolt.png"),
       // "RE" en oscuro, para fondos claros (plantilla Vitrina).
       logoDark: await image("logo-revolt-dark.png"),
+      brandLogos: {
+        lenovo: await image("logo-lenovo.png"),
+        hpDark: await image("logo-hp-dark.png"),
+        hpLight: await image("logo-hp-light.png"),
+      },
       mark: await image("logo-mark.png"),
       thinkpad: await image("logo-thinkpad.png"),
       gpuLogos: { nvidia: await image("gpu-nvidia.png"), quadro: await image("gpu-nvidia-quadro.png") },
@@ -115,7 +121,7 @@ async function prepareCutout(png: Uint8Array, adjust: FlyerSpecs["adjust"]): Pro
 /** El flyer en PNG: plantilla + specs + la laptop ya recortada (PNG con transparencia). */
 export async function renderFlyer(specs: FlyerSpecs, cutoutPng: Uint8Array): Promise<ImageResponse> {
   pngSize(cutoutPng);
-  const [{ fonts, logo, logoDark, mark, backdrop, backdropLight, backdropDark, thinkpad, gpuLogos }, laptop] = await Promise.all([
+  const [{ fonts, logo, logoDark, mark, backdrop, backdropLight, backdropDark, brandLogos, thinkpad, gpuLogos }, laptop] = await Promise.all([
     loadAssets(),
     prepareCutout(cutoutPng, specs.adjust),
   ]);
@@ -123,9 +129,9 @@ export async function renderFlyer(specs: FlyerSpecs, cutoutPng: Uint8Array): Pro
     specs.template === "clasica"
       ? flyerTemplate(specs, laptop, logo, thinkpad, gpuLogos)
       : specs.template === "vitrina"
-        ? vitrinaTemplate(specs, laptop, logoDark, backdropLight, mark)
+        ? vitrinaTemplate(specs, laptop, logoDark, backdropLight, mark, false, brandLogos)
         : specs.template === "vitrina-oscura"
-          ? vitrinaTemplate(specs, laptop, logo, backdropDark, mark, true)
+          ? vitrinaTemplate(specs, laptop, logo, backdropDark, mark, true, brandLogos)
         : neonTemplate(specs, laptop, logo, mark, backdrop, thinkpad, gpuLogos);
   // deno-lint-ignore no-explicit-any
   return new ImageResponse(tree as any, { width: SIZE, height: SIZE, fonts });
