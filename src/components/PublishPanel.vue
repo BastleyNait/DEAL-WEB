@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import type { PublishClient, Purchase } from "../domain/publish-types";
 import { usePublish } from "../composables/usePublish";
+import { facebookFromStore } from "../domain/sale-text";
 
 const props = defineProps<{
   client: PublishClient;
@@ -23,6 +24,7 @@ const {
   originalTitle,
   title,
   description,
+  warnings,
   priceUsd,
   images,
   queueForFacebook,
@@ -34,6 +36,22 @@ const {
 } = usePublish(props.client);
 
 const pastedUrl = ref(props.prefilledUrl ?? "");
+
+// Dos versiones del texto: la de la tienda se edita y se guarda; la de
+// Facebook sale de ella (sin la nota de descuento ni el control de calidad).
+const facebookText = computed(() => facebookFromStore(description.value));
+const copied = ref(false);
+async function copyFacebook() {
+  try {
+    await navigator.clipboard.writeText(facebookText.value);
+  } catch {
+    const area = document.getElementById("pub-desc-fb") as HTMLTextAreaElement | null;
+    area?.select();
+    document.execCommand("copy");
+  }
+  copied.value = true;
+  setTimeout(() => (copied.value = false), 1800);
+}
 
 // Cola de compradas: el texto de cada una se pide recién al tocar "Preparar".
 const openedPurchase = ref<string | null>(null);
@@ -177,6 +195,14 @@ watch(step, (s) => {
 
         <!-- Paso 2: borrador editable -->
         <div v-else-if="step === 'draft' || step === 'publishing'" class="draft">
+          <div v-if="warnings.length" class="notice warn" role="alert">
+            <p class="warn-title">Revisa esto en eBay antes de publicar:</p>
+            <ul>
+              <li v-for="w in warnings" :key="w.term">
+                <strong>{{ w.term }}</strong> — <span>{{ w.excerpt }}</span>
+              </li>
+            </ul>
+          </div>
           <p class="original label">
             original: {{ originalTitle }}
             <button
@@ -194,8 +220,16 @@ watch(step, (s) => {
           <input id="pub-title" v-model="title" type="text" maxlength="100" />
           <p class="hint">{{ title.length }}/100 — tope de Facebook Marketplace.</p>
 
-          <label class="label" for="pub-desc">Descripción</label>
-          <textarea id="pub-desc" v-model="description" rows="9"></textarea>
+          <label class="label" for="pub-desc">Texto para la tienda</label>
+          <textarea id="pub-desc" v-model="description" rows="13"></textarea>
+          <p class="hint">Es el que se guarda en la ficha. El de Facebook sale de este.</p>
+
+          <div class="fb-head">
+            <label class="label" for="pub-desc-fb">Texto para Facebook Marketplace</label>
+            <button type="button" class="link-btn" @click="copyFacebook">{{ copied ? "Copiado ✓" : "Copiar" }}</button>
+          </div>
+          <textarea id="pub-desc-fb" :value="facebookText" rows="11" readonly></textarea>
+          <p class="hint">Sin la nota de descuento ni el control de calidad. Se edita cambiando el de la tienda.</p>
 
           <label class="label" for="pub-price">Precio de venta (USD)</label>
           <input id="pub-price" v-model.number="priceUsd" type="number" min="1" step="1" />
@@ -439,6 +473,32 @@ textarea {
   background: var(--urgent-soft, rgba(220, 60, 60, 0.1));
   color: var(--urgent);
   border: 1px solid var(--urgent);
+}
+.notice.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  margin: 0 0 14px;
+}
+.notice.warn ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.notice.warn li + li {
+  margin-top: 4px;
+}
+.warn-title {
+  margin: 0;
+  font-weight: 700;
+}
+.fb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+textarea[readonly] {
+  color: var(--ink-2);
 }
 .notice.inline {
   margin-top: 14px;

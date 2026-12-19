@@ -1,5 +1,5 @@
 import { computed, reactive, ref } from "vue";
-import type { PublishClient, PublishResult, ResolvedListing } from "../domain/publish-types";
+import type { PublishClient, PublishResult, ResolvedListing, RiskWarning } from "../domain/publish-types";
 
 export type PublishStep = "idle" | "resolving" | "draft" | "publishing" | "done" | "error";
 
@@ -24,6 +24,7 @@ export function usePublish(client: PublishClient) {
   const ebayUrl = ref("");
   const title = ref("");
   const description = ref("");
+  const warnings = ref<RiskWarning[]>([]);
   const priceUsd = ref(0);
   const images = reactive<DraftImage[]>([]);
   // true por defecto: el objetivo declarado del sistema es terminar
@@ -45,6 +46,7 @@ export function usePublish(client: PublishClient) {
     ebayUrl.value = "";
     title.value = "";
     description.value = "";
+    warnings.value = [];
     priceUsd.value = 0;
     images.splice(0, images.length);
     queueForFacebook.value = true;
@@ -61,6 +63,7 @@ export function usePublish(client: PublishClient) {
       ebayUrl.value = resolved.url;
       title.value = resolved.suggestedTitle;
       description.value = resolved.suggestedDescription;
+      warnings.value = resolved.warnings ?? [];
       priceUsd.value = resolved.priceUsd ?? 0;
       images.push(...resolved.images.map((u) => ({ url: u, selected: true })));
       step.value = "draft";
@@ -109,6 +112,7 @@ export function usePublish(client: PublishClient) {
     ebayUrl,
     title,
     description,
+    warnings,
     priceUsd,
     images,
     queueForFacebook,
