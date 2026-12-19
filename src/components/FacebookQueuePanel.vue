@@ -245,26 +245,46 @@ const clearFailed = () => {
   });
 };
 
-// "Traer las de Telegram": las que se marcaron con "🛒 La compro" en el bot,
-// ya están en la tienda (en stock o preventa) y todavía no pasaron por la cola.
-const telegramLaptops = computed(() => {
-  const seen = new Set<string>();
-  const out: StoreLaptop[] = [];
-  for (const p of props.purchases) {
-    if (p.source !== "telegram" || !p.storeSlug || seen.has(p.storeSlug)) continue;
-    const laptop = laptopBySlug.value.get(p.storeSlug);
-    if (!laptop || !isListed(laptop) || !["none", "skipped"].includes(statusOf(laptop))) continue;
-    seen.add(p.storeSlug);
-    out.push(laptop);
-  }
-  return out;
+// "Traer las de Telegram": lo que se compró hace poco ("🛒 La compro" en el
+// bot o link agregado). Se muestran aunque en la tienda todavía estén ocultas
+// o sin stock (recién compradas, en camino): lo único que hace falta es que ya
+// tengan su ficha en la tienda. Más de 30 días atrás ya no se traen solas.
+const RECENT_DAYS = 30;
+const publicationById = computed(() => new Map(props.publications.map((p) => [p.itemId, p])));
+type BoughtState = "bring" | "queued" | "posted" | "no-store";
+const bought = computed(() => {
+  const since = Date.now() - RECENT_DAYS * 86_400_000;
+  return props.purchases
+    .filter((p) => new Date(p.boughtAt).getTime() >= since)
+    .sort((a, b) => b.boughtAt.localeCompare(a.boughtAt))
+    .map((p) => {
+      const pub = publicationById.value.get(p.itemId);
+      const fb = pub?.facebookStatus ?? "none";
+      const state: BoughtState = !pub?.storeSlug && !p.storeSlug
+        ? "no-store"
+        : fb === "queued" || fb === "failed"
+          ? "queued"
+          : fb === "posted"
+            ? "posted"
+            : "bring";
+      return { purchase: p, state };
+    });
 });
+const telegramToBring = computed(() => bought.value.filter((b) => b.state === "bring").map((b) => b.purchase));
+const BOUGHT_LABEL: Record<BoughtState, string> = {
+  bring: "Por traer",
+  queued: "En la cola",
+  posted: "Ya en Facebook",
+  "no-store": "Falta subirla a la tienda (+ Publicar)",
+};
 const queueTelegram = () =>
   run(async () => {
-    const batch = [...telegramLaptops.value];
-    for (const laptop of batch) await queueLaptop(laptop);
-    return batch.length ? `${batch.length} de Telegram pasaron a la cola.` : "No había nada de Telegram para traer.";
+    const ids = telegramToBring.value.map((p) => p.itemId);
+    if (!ids.length) return "No había compradas para traer.";
+    return queueIds(ids, "compradas");
   });
+const bringOne = (p: Purchase) => run(() => queueIds([p.itemId], "comprada"));
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("es-PE", { day: "numeric", month: "short" });
 
 // Solo las que se ven en la tienda: un borrador o una agotada no se encola.
 const pendingLaptops = computed(() => [...inStock.value, ...preorder.value].filter((l) => ["none", "skipped"].includes(statusOf(l))));
@@ -412,11 +432,11 @@ const queueAllPending = () =>
               <button
                 type="button"
                 class="mini"
-                :disabled="busy || catalogLoading || telegramLaptops.length === 0"
-                :title="telegramLaptops.length ? 'Encola las que marcaste con 🛒 La compro en Telegram y ya están en la tienda' : 'No hay compradas de Telegram en la tienda sin encolar'"
+                :disabled="busy || telegramToBring.length === 0"
+                title="Encola las compradas en los últimos 30 días que ya tienen ficha en la tienda"
                 @click="queueTelegram"
               >
-                Traer las de Telegram ({{ telegramLaptops.length }})
+                Traer las de Telegram ({{ telegramToBring.length }})
               </button>
               <button
                 v-if="count('failed') > 0"
@@ -462,6 +482,29 @@ const queueAllPending = () =>
                 </li>
               </template>
             </ul>
+
+            <template v-if="bought.length">
+              <h4 class="sublabel">Compradas (últimos {{ RECENT_DAYS }} días) · {{ bought.length }}</h4>
+              <ul>
+                <li v-for="b in bought" :key="b.purchase.legacyId" class="laptop">
+                  <span class="thumb">
+                    <img v-if="b.purchase.imageUrl" :src="b.purchase.imageUrl" :alt="b.purchase.title ?? ''" loading="lazy" decoding="async" />
+                    <span v-else class="no-photo">sin foto</span>
+                  </span>
+                  <div class="info">
+                    <p class="name">{{ b.purchase.title ?? b.purchase.legacyId }}</p>
+                    <p class="meta">
+                      <span class="chip">{{ shortDate(b.purchase.boughtAt) }}</span>
+                      <span class="chip">{{ b.purchase.source === "telegram" ? "Telegram" : "Link" }}</span>
+                      <span class="chip fb" :class="{ queued: b.state === 'queued', posted: b.state === 'posted' }">{{ BOUGHT_LABEL[b.state] }}</span>
+                    </p>
+                  </div>
+                  <div class="row-actions">
+                    <button v-if="b.state === 'bring'" type="button" class="mini" :disabled="busy" @click="bringOne(b.purchase)">Traer</button>
+                  </div>
+                </li>
+              </ul>
+            </template>
           </section>
         </div>
       </div>
