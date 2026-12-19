@@ -5,6 +5,7 @@ import type {
   PublicationStatus,
   PublishClient,
   PublisherStatus,
+  Purchase,
   StoreLaptop,
 } from "../domain/publish-types";
 import FacebookJobEditor from "./FacebookJobEditor.vue";
@@ -14,6 +15,8 @@ const props = defineProps<{
   publications: PublicationStatus[];
   publisher: PublisherStatus;
   publisherLoaded: boolean;
+  /** Compradas ("🛒 La compro" en Telegram o link agregado), para "Traer las de Telegram". */
+  purchases: Purchase[];
 }>();
 const emit = defineEmits<{ close: []; changed: [] }>();
 
@@ -242,6 +245,27 @@ const clearFailed = () => {
   });
 };
 
+// "Traer las de Telegram": las que se marcaron con "🛒 La compro" en el bot,
+// ya están en la tienda (en stock o preventa) y todavía no pasaron por la cola.
+const telegramLaptops = computed(() => {
+  const seen = new Set<string>();
+  const out: StoreLaptop[] = [];
+  for (const p of props.purchases) {
+    if (p.source !== "telegram" || !p.storeSlug || seen.has(p.storeSlug)) continue;
+    const laptop = laptopBySlug.value.get(p.storeSlug);
+    if (!laptop || !isListed(laptop) || !["none", "skipped"].includes(statusOf(laptop))) continue;
+    seen.add(p.storeSlug);
+    out.push(laptop);
+  }
+  return out;
+});
+const queueTelegram = () =>
+  run(async () => {
+    const batch = [...telegramLaptops.value];
+    for (const laptop of batch) await queueLaptop(laptop);
+    return batch.length ? `${batch.length} de Telegram pasaron a la cola.` : "No había nada de Telegram para traer.";
+  });
+
 // Solo las que se ven en la tienda: un borrador o una agotada no se encola.
 const pendingLaptops = computed(() => [...inStock.value, ...preorder.value].filter((l) => ["none", "skipped"].includes(statusOf(l))));
 const queueAllPending = () =>
@@ -385,6 +409,15 @@ const queueAllPending = () =>
           <section class="col">
             <div class="col-head">
               <h3 class="label">Cola de publicación · {{ queue.length }}</h3>
+              <button
+                type="button"
+                class="mini"
+                :disabled="busy || catalogLoading || telegramLaptops.length === 0"
+                :title="telegramLaptops.length ? 'Encola las que marcaste con 🛒 La compro en Telegram y ya están en la tienda' : 'No hay compradas de Telegram en la tienda sin encolar'"
+                @click="queueTelegram"
+              >
+                Traer las de Telegram ({{ telegramLaptops.length }})
+              </button>
               <button
                 v-if="count('failed') > 0"
                 type="button"
@@ -862,9 +895,13 @@ code {
 }
 .col-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+.col-head .label {
+  margin-right: auto;
 }
 .sublabel {
   margin: 12px 0 6px;

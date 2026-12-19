@@ -87,7 +87,7 @@ watch(facebookOpen, (open) => {
 onBeforeUnmount(() => clearInterval(fastPoll));
 
 // Cola de compradas por publicar ("🛒 La compro" en Telegram o link agregado).
-const { pending: pendingPurchases, reload: reloadPurchases } = usePurchases(
+const { purchases, pending: pendingPurchases, reload: reloadPurchases } = usePurchases(
   new SupabasePurchasesRepository(supabaseUrl, anonKey),
 );
 
@@ -266,6 +266,7 @@ const emptyHint = computed(() => {
       :publications="publicationList"
       :publisher="publisherStatus"
       :publisher-loaded="publisherLoaded"
+      :purchases="purchases"
       @close="facebookOpen = false"
       @changed="reloadPublications"
     />
