@@ -290,25 +290,42 @@ async function setCover() {
 const inStore = computed(() => flyers.value.filter((f) => !!f.coverProductId));
 const bulk = ref<{ total: number; waiting: string[]; done: number; failed: string[]; running: boolean } | null>(null);
 let bulkUploading = false;
+/** Plantilla que van a tener todos (la misma de antes de cada uno si es "keep"). */
+const bulkTemplate = ref<FlyerTemplate | "keep">("vitrina-oscura");
+/** Volver a recortar (para la pantalla nueva) o solo rearmar con el recorte que ya tienen. */
+const bulkRecut = ref(true);
 
 async function redoStoreFlyers() {
   const list = inStore.value;
   if (!list.length || bulk.value?.running) return;
+  const tpl = TEMPLATES.find((t) => t.id === bulkTemplate.value)?.label;
   const ok = confirm(
-    `Se van a volver a recortar los ${list.length} flyers que están en la tienda y se va a reemplazar su foto ahí ` +
-      "(las publicaciones de Facebook ya hechas no cambian). Necesita el recortador prendido. ¿Seguir?",
+    `Se van a rehacer los ${list.length} flyers que están en la tienda` +
+      (tpl ? ` con la plantilla ${tpl}` : "") +
+      (bulkRecut.value ? ", recortando de nuevo la foto (necesita el recortador prendido)" : "") +
+      ", y se va a reemplazar su foto en la tienda (las publicaciones de Facebook ya hechas no cambian). ¿Seguir?",
   );
   if (!ok) return;
-  bulk.value = { total: list.length, waiting: [], done: 0, failed: [], running: true };
+  const b = (bulk.value = { total: list.length, waiting: [] as string[], done: 0, failed: [] as string[], running: true as boolean });
   for (const f of list) {
     try {
-      await props.client.retry(f.id);
-      bulk.value.waiting.push(f.id);
+      if (bulkTemplate.value !== "keep" && f.specs.template !== bulkTemplate.value) {
+        // flyer-save reemplaza las specs enteras: van todas, con la plantilla nueva.
+        await props.client.save(f.id, { ...f.specs, template: bulkTemplate.value });
+      }
+      if (bulkRecut.value) {
+        await props.client.retry(f.id);
+        b.waiting.push(f.id);
+      } else {
+        await props.client.setCover(f.id, f.coverProductId ?? undefined);
+        b.done++;
+      }
     } catch {
-      bulk.value.failed.push(titleOf(f));
+      b.failed.push(titleOf(f));
     }
   }
   await reloadList();
+  if (!b.waiting.length) b.running = false;
   bulkStep();
 }
 
@@ -503,6 +520,13 @@ const titleOf = (f: Flyer) => [f.specs.brand, f.specs.model].filter(Boolean).joi
       <div class="body">
         <aside class="side">
           <button type="button" class="primary block" @click="startNew">+ Nuevo flyer</button>
+          <div v-if="inStore.length" class="redo-opts">
+            <select v-model="bulkTemplate" :disabled="bulk?.running" aria-label="Plantilla para rehacer los de la tienda">
+              <option v-for="t in TEMPLATES" :key="t.id" :value="t.id">{{ t.label }}</option>
+              <option value="keep">La que ya tiene cada uno</option>
+            </select>
+            <label><input v-model="bulkRecut" type="checkbox" :disabled="bulk?.running" /> recortar de nuevo</label>
+          </div>
           <button
             v-if="inStore.length"
             type="button"
@@ -1374,8 +1398,19 @@ code {
   opacity: 0.45;
   cursor: default;
 }
+.redo-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+}
+.redo-opts select {
+  flex: 1 1 100%;
+}
 .redo {
-  margin-top: 0.5rem;
+  margin-top: 0.4rem;
   width: 100%;
 }
 .redo-status {
