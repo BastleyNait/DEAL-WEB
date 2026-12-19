@@ -45,7 +45,7 @@ function clean(raw: unknown): FlyerSpecs | null {
   }
   out.charger = input.charger === true;
   out.office = input.office === true;
-  out.template = input.template === "clasica" ? "clasica" : "neon";
+  out.template = input.template === "clasica" || input.template === "vitrina" ? input.template : "neon";
   if (input.adjust && typeof input.adjust === "object") {
     const adjust: Record<string, number> = {};
     for (const key of ["brightness", "contrast", "saturation"]) {

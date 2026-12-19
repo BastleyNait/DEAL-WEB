@@ -25,7 +25,7 @@ export interface FlyerSpecs {
   charger?: boolean;
   office?: boolean;
   price?: string;
-  /** Diseño: "neon" (por defecto, el estilo de la maqueta) o "clasica". */
+  /** Diseño: "neon" (por defecto, el estilo de la maqueta), "clasica" o "vitrina" (fondo claro). */
   template?: FlyerTemplate;
   /** Ajustes de la foto de la laptop, de -100 a 100. */
   adjust?: FlyerAdjust;
@@ -33,7 +33,7 @@ export interface FlyerSpecs {
   plainScreen?: boolean;
 }
 
-export type FlyerTemplate = "neon" | "clasica";
+export type FlyerTemplate = "neon" | "clasica" | "vitrina";
 
 export interface FlyerAdjust {
   brightness?: number;

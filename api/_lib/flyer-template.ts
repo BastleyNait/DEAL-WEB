@@ -42,8 +42,8 @@ export interface FlyerSpecs {
   office?: boolean;
   /** "S/ 1,299" */
   price?: string;
-  /** Diseño: "neon" (por defecto) o "clasica". */
-  template?: "neon" | "clasica";
+  /** Diseño: "neon" (por defecto), "clasica" o "vitrina" (fondo claro). */
+  template?: "neon" | "clasica" | "vitrina";
   /** Ajustes de la foto de la laptop, de -100 a 100 (0 = sin cambio). */
   adjust?: { brightness?: number; contrast?: number; saturation?: number };
 }

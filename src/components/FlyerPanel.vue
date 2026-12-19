@@ -217,6 +217,7 @@ function setRevoltScreen(on: boolean) {
 const TEMPLATES: { id: FlyerTemplate; label: string }[] = [
   { id: "neon", label: "Neón" },
   { id: "clasica", label: "Clásica" },
+  { id: "vitrina", label: "Vitrina" },
 ];
 function setTemplate(t: FlyerTemplate) {
   draft.value.template = t;
