@@ -4,11 +4,21 @@ export interface ResolvedListing {
   url: string;
   title: string;
   suggestedTitle: string;
+  /** Texto para la ficha de la tienda (es el que se guarda). */
   suggestedDescription: string;
+  /** El mismo texto para Facebook (sin el control de calidad). */
+  facebookDescription?: string;
+  /** Frases de riesgo encontradas en eBay ("*READ", "missing"…), para revisarlas antes de publicar. */
+  warnings?: RiskWarning[];
   priceUsd: number | null;
   condition: string | null;
   images: string[];
   cpuMatch: string | null;
+}
+
+export interface RiskWarning {
+  term: string;
+  excerpt: string;
 }
 
 export interface PublishResult {
