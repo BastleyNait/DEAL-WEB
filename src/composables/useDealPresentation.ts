@@ -25,7 +25,9 @@ export function useDealPresentation(
   // Solo interesa el caso accionable: precio por encima del tope, que es la
   // excepción de reacondicionado con oferta y hay que negociarlo.
   const overBudget = computed(() => {
-    const price = toValue(deal).price;
+    const { price, clientName } = toValue(deal);
+    // El pedido de un cliente tiene su propio tope, no el de la mesa de compra.
+    if (clientName) return false;
     return price != null && price > toValue(budget);
   });
 

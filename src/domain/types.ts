@@ -74,6 +74,8 @@ export interface Deal {
    * gráfica dedicada). Ver isWorkstationPick.
    */
   isWorkstation: boolean;
+  /** Cliente que pidió un equipo así ("Andre"), o null. Va primero en Estaciones. */
+  clientName: string | null;
 }
 
 /** 2 en 1 que sí encabeza: los de prioridad baja no cuentan. */

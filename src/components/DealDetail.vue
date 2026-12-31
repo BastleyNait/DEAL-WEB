@@ -22,6 +22,7 @@ const emit = defineEmits<{ close: []; toggleSeen: [string]; toggleDismissed: [st
 // Mismos nombres y jerarquía que Telegram (domain/dealLabels.ts).
 const labels = computed(() => dealLabels(props.deal).all);
 const BADGE_CLASS: Record<DealLabelId, string> = {
+  client: "good",
   urgent: "urgent",
   gpuSpecial: "gpu",
   gpu: "gpu",

@@ -47,6 +47,44 @@ interface DealRow {
   est_sale_pen: number | null;
 }
 
+/** Vista client_request_deals_public: lo que cumple el pedido de un cliente. */
+type ClientDealRow = Pick<
+  DealRow,
+  | "item_id" | "title" | "price" | "currency" | "condition" | "cpu_match" | "gpu" | "est_sale_pen" | "has_description"
+  | "has_battery_info" | "battery_grade" | "has_best_offer" | "seller_username" | "seller_feedback_score"
+  | "seller_feedback_percentage" | "url" | "image_url" | "cosmetic_note" | "first_seen_at" | "price_checked_at"
+> & { request_id: string };
+
+const CLIENT_NAMES: Record<string, string> = { andre: "Andre" };
+/** Impuesto de Florida: en equipos de $700 pesa, y el aviso de Telegram ya lo descuenta. */
+const CLIENT_TAX = 1.07;
+
+function toClientDeal(row: ClientDealRow, usdToPen: number): Deal {
+  const deal = toDeal(
+    {
+      ...row,
+      score: null,
+      is_great_deal: false,
+      is_priority: false,
+      is_auction: false,
+      end_date: null,
+      bid_count: null,
+      special_label: null,
+      special_demoted: false,
+      is_urgent: false,
+      gpu_design: true,
+      gpu_special: false,
+    },
+    usdToPen,
+  );
+  return {
+    ...deal,
+    profitPen: estimateProfitPen(row.est_sale_pen, row.price == null ? null : row.price * CLIENT_TAX, false, usdToPen),
+    isWorkstation: true,
+    clientName: CLIENT_NAMES[row.request_id] ?? "cliente",
+  };
+}
+
 function toDeal(row: DealRow, usdToPen: number): Deal {
   const isWorkstation = (row.gpu_special ?? false) || isWorkstationPick(row.title, row.gpu, row.price, row.cpu_match);
   return {
@@ -83,6 +121,7 @@ function toDeal(row: DealRow, usdToPen: number): Deal {
     isGpuSpecial: row.gpu_special ?? false,
     isWorkstation,
     cosmeticNote: row.cosmetic_note ?? null,
+    clientName: null,
   };
 }
 
@@ -107,6 +146,7 @@ export class SupabaseDealsRepository implements DealsRepository {
    */
   async listDeals(): Promise<{ deals: Deal[]; usdToPen: ExchangeRate }> {
     const pendingRate = this.getUsdToPen();
+    const pendingClient = this.listClientDeals();
     const rows: DealRow[] = [];
     for (let offset = 0; ; offset += PAGE_SIZE) {
       const url =
@@ -128,7 +168,25 @@ export class SupabaseDealsRepository implements DealsRepository {
       if (page.length < PAGE_SIZE) break;
     }
     const usdToPen = await pendingRate;
-    return { deals: rows.map((row) => toDeal(row, usdToPen.rate)), usdToPen };
+    const client = (await pendingClient).map((row) => toClientDeal(row, usdToPen.rate));
+    // Si la misma publicación ya estaba en el listado, queda una sola: la del pedido.
+    const clientIds = new Set(client.map((d) => d.itemId));
+    const deals = rows.filter((row) => !clientIds.has(row.item_id)).map((row) => toDeal(row, usdToPen.rate));
+    return { deals: [...client, ...deals], usdToPen };
+  }
+
+  /** Nunca falla: sin los pedidos, el resto del dashboard se ve igual. */
+  private async listClientDeals(): Promise<ClientDealRow[]> {
+    try {
+      const res = await fetch(`${this.supabaseUrl}/rest/v1/client_request_deals_public?select=*&order=first_seen_at.desc`, {
+        headers: { apikey: this.anonKey, Authorization: `Bearer ${this.anonKey}` },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+      return (await res.json()) as ClientDealRow[];
+    } catch (err) {
+      console.error("No se pudieron leer los pedidos de clientes:", err);
+      return [];
+    }
   }
 
   /** Nunca falla: sin el dólar del día, las ofertas se ven igual con el de respaldo. */
@@ -146,7 +204,19 @@ export class SupabaseDealsRepository implements DealsRepository {
   }
 
   async getDetail(itemId: string): Promise<DealDetail> {
-    const url = `${this.supabaseUrl}/rest/v1/deal_details_public?item_id=eq.${encodeURIComponent(itemId)}&select=*`;
+    // Los pedidos de clientes guardan su detalle aparte.
+    const row = (await this.readDetail("deal_details_public", itemId)) ?? (await this.readDetail("client_request_details_public", itemId));
+    return {
+      itemId,
+      sellerDescription: row?.seller_description ?? null,
+      sellerDescriptionHtml: row?.seller_description_html ?? null,
+      aspects: row?.aspects ?? [],
+      additionalImages: row?.additional_images ?? [],
+    };
+  }
+
+  private async readDetail(view: string, itemId: string): Promise<DetailRow | undefined> {
+    const url = `${this.supabaseUrl}/rest/v1/${view}?item_id=eq.${encodeURIComponent(itemId)}&select=*`;
     const res = await fetch(url, {
       headers: {
         apikey: this.anonKey,
@@ -158,14 +228,6 @@ export class SupabaseDealsRepository implements DealsRepository {
       throw new Error(`No se pudo leer el detalle (${res.status}): ${await res.text()}`);
     }
 
-    const rows = (await res.json()) as DetailRow[];
-    const row = rows[0];
-    return {
-      itemId,
-      sellerDescription: row?.seller_description ?? null,
-      sellerDescriptionHtml: row?.seller_description_html ?? null,
-      aspects: row?.aspects ?? [],
-      additionalImages: row?.additional_images ?? [],
-    };
+    return ((await res.json()) as DetailRow[])[0];
   }
 }

@@ -354,6 +354,12 @@ const { specs, flags, overBudget, scoreTone, countdown, seller, seenAgo, checked
   font-weight: 600;
 }
 
+.spec-client {
+  color: var(--surface);
+  background: var(--good);
+  font-weight: 700;
+}
+
 .spec-gpuSpecial {
   color: var(--link);
   background: var(--surface-sunk);

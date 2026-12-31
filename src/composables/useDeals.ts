@@ -90,6 +90,8 @@ export function useDeals(
     }
 
     return [...list].sort((a, b) => {
+      // Lo que pidió un cliente va arriba, con cualquier orden.
+      if (Boolean(a.clientName) !== Boolean(b.clientName)) return a.clientName ? -1 : 1;
       if (sortBy.value === "profit") return compareByProfit(a, b);
       if (sortBy.value === "price") return (a.price ?? Infinity) - (b.price ?? Infinity);
       if (sortBy.value === "date") return new Date(b.firstSeenAt).getTime() - new Date(a.firstSeenAt).getTime();

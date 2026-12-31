@@ -10,7 +10,7 @@ import type { Deal } from "./types";
  * El encabezado (headline) es la etiqueta de más jerarquía; el resto son chips.
  * "CPU prioritaria" nunca encabeza: es un chip.
  */
-export type DealLabelId = "urgent" | "auction" | "gpuSpecial" | "gpu" | "special" | "great" | "priority";
+export type DealLabelId = "client" | "urgent" | "auction" | "gpuSpecial" | "gpu" | "special" | "great" | "priority";
 
 export interface DealLabel {
   id: DealLabelId;
@@ -23,6 +23,13 @@ export interface DealLabel {
 }
 
 const LABELS: Record<DealLabelId, DealLabel> = {
+  client: {
+    id: "client",
+    emoji: "🎯",
+    name: "PEDIDO DE CLIENTE",
+    short: "PEDIDO",
+    title: "Cumple lo que pidió el cliente. La ganancia es con el precio cotizado, 7% de impuesto y envío",
+  },
   urgent: {
     id: "urgent",
     emoji: "💰",
@@ -50,12 +57,13 @@ const LABELS: Record<DealLabelId, DealLabel> = {
   priority: { id: "priority", emoji: "⭐", name: "PRIORITARIA", short: "Prioritaria", title: "i7 de 10.ª, 11.ª o 12.ª, i5 de 12.ª o ThinkPad serie X: lo que más sale" },
 };
 
-const HEADLINE_ORDER: DealLabelId[] = ["urgent", "auction", "gpuSpecial", "gpu", "special", "great"];
-const CHIP_ORDER: DealLabelId[] = ["urgent", "gpuSpecial", "gpu", "special", "great", "priority", "auction"];
+const HEADLINE_ORDER: DealLabelId[] = ["client", "urgent", "auction", "gpuSpecial", "gpu", "special", "great"];
+const CHIP_ORDER: DealLabelId[] = ["client", "urgent", "gpuSpecial", "gpu", "special", "great", "priority", "auction"];
 
 /** Todas las etiquetas que le tocan a la oferta, ya en el orden de jerarquía. */
 export function dealLabels(deal: Deal): { headline: DealLabel | null; all: DealLabel[] } {
   const applied = new Set<DealLabelId>();
+  if (deal.clientName) applied.add("client");
   if (deal.isUrgent) applied.add("urgent");
   if (deal.isAuction) applied.add("auction");
   if (deal.isGpuSpecial) applied.add("gpuSpecial");
@@ -68,6 +76,8 @@ export function dealLabels(deal: Deal): { headline: DealLabel | null; all: DealL
   const headlineId = HEADLINE_ORDER.find((id) => applied.has(id) && (id !== "gpu" || deal.isGpuDesign)) ?? null;
   return {
     headline: headlineId ? LABELS[headlineId] : null,
-    all: CHIP_ORDER.filter((id) => applied.has(id)).map((id) => LABELS[id]),
+    all: CHIP_ORDER.filter((id) => applied.has(id)).map((id) =>
+      id === "client" ? { ...LABELS.client, name: `PARA ${deal.clientName!.toUpperCase()}`, short: `PARA ${deal.clientName!.toUpperCase()}` } : LABELS[id],
+    ),
   };
 }
